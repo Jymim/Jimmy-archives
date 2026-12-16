@@ -15,5 +15,5 @@ export async function POST(req) {
   const { ok, j } = await google({ code, grant_type: 'authorization_code', redirect_uri: 'postmessage' })
   if (!ok) return json({ error: j.error || 'google_error', detail: j.error_description || '' }, 400)
   if (!j.refresh_token) return json({ error: 'no_refresh_token' }, 400)
-  return json({ blob: seal(j.refresh_token, uid), access_token: j.access_token, expires_in: j.expires_in || 3600 })
+  return json({ blob: seal(j.refresh_token, uid), access_token: j.access_token, expires_in: j.expires_in || 3600, scope: j.scope || '' })
 }

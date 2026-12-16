@@ -9,7 +9,8 @@ import { Spin } from '@/components/Spin'
 import { useT } from '@/components/Lang'
 import { FileRow, Viewer, StoreBadge, typeName, VisBadge } from '@/components/Files'
 import { useMe } from '@/lib/me'
-import { useDrive, updateFile, trashFile } from '@/lib/drive'
+import { useDrive, updateFile, trashFile, driveFull } from '@/lib/drive'
+import { syncFromDrive } from '@/lib/sync'
 import { col, onSnapshot, patchItem, deleteItems, descendants, linkKind, PRESENTABLE } from '@/lib/db'
 import { organise, createGroup, createLecture, uploadTo, linkTo, setVis, moveLecture, moveFile, driveFolderOf, isGroup, isLecture } from '@/lib/lectures'
 import { toast } from '@/lib/toast'
@@ -74,7 +75,8 @@ function Manager() {
     <div className="pghead"><h1>{t('File manager', 'คลังไฟล์')}</h1></div>
     <div className="toolbar">
       <button className="btn primary" onClick={() => setSheet({ kind: 'new' })}><Icon name="plus" />{t('New lecture', 'สร้าง lecture')}</button>
-      <button className="btn" onClick={() => setSheet({ kind: 'newg' })}><Icon name="folder" />{t('New group', 'สร้างกลุ่มใหม่')}</button></div>
+      <button className="btn" onClick={() => setSheet({ kind: 'newg' })}><Icon name="folder" />{t('New group', 'สร้างกลุ่มใหม่')}</button>
+      <button className="btn" onClick={() => setSheet({ kind: 'sync' })}><Icon name="sync" />{t('Sync from Drive', 'Sync จาก Drive')}</button></div>
     <div className="fm">{o.groups.length ? o.groups.map(g => (
       <div className="fr" key={g.id}><span className="fi folder"><Icon name="folder" /></span>
         <Link className="fn" href={`/files?g=${g.id}`}><b>{g.name}</b><small>{o.lecturesOf(g.id).length} lecture</small></Link>
@@ -93,6 +95,7 @@ function Manager() {
     {body}
     {sheet?.kind === 'new' && <NewLecture o={o} group={sheet.group} onClose={close} onDone={id => { close(); router.push(`/files?l=${id}`) }} />}
     {sheet?.kind === 'newg' && <NameSheet title={t('New group', 'สร้างกลุ่มใหม่')} label={t('Group name', 'ชื่อกลุ่ม')} ph={t('e.g. Colorectal', 'เช่น Colorectal')} onClose={close} save={async n => { await createGroup(n); toast(t('Group created', 'สร้างกลุ่มแล้ว')) }} />}
+    {sheet?.kind === 'sync' && <SyncSheet onClose={close} />}
     {sheet?.kind === 'upload' && <UploadSheet lec={lec} onClose={close} />}
     {sheet?.kind === 'link' && <LinkSheet lec={lec} onClose={close} />}
     {sheet?.kind === 'view' && <Viewer f={sheet.item} admin onClose={close} />}
@@ -273,3 +276,39 @@ function DeleteSheet({ it, onClose, onDone }) {
   )
 }
 export default function Page() { return <Suspense fallback={<div className="pageload"><span className="spin" /></div>}><Manager /></Suspense> }
+
+// Sync from Drive: runs as soon as the sheet opens, then shows what changed
+function SyncSheet({ onClose }) {
+  const t = useT()
+  const [step, setStep] = useState(''), [res, setRes] = useState(null), [err, setErr] = useState('')
+  const full = driveFull()
+  const go = () => { setErr(''); setRes(null); setStep('…'); syncFromDrive(setStep).then(setRes).catch(e => setErr(e.message || 'Error')).finally(() => setStep('')) }
+  useEffect(() => { if (full) go() }, []) // eslint-disable-line
+  const Tag = ({ c, children }) => <span className={'stag ' + c}>{children}</span>
+  return (
+    <Sheet title={t('Sync from Drive', 'Sync จาก Drive')} onClose={step ? () => {} : onClose}>
+      {!full ? <>
+        <div className="warn">{t('Sync needs one more Google permission so the app can see files you put into Drive yourself.', 'Sync ต้องได้สิทธิ์ Google เพิ่มอีก 1 อย่าง แอปถึงจะเห็นไฟล์ที่อาจารย์ใส่ใน Drive เอง')}</div>
+        <ol className="syncsteps">
+          <li>{t('Google Cloud console > Google Auth Platform > Data access: add the scope .../auth/drive and save', 'Google Cloud console > Google Auth Platform > Data access: เพิ่ม scope .../auth/drive แล้วกด Save')}</li>
+          <li>{t('In Settings: Unlink Drive, then Link Drive again and allow', 'ที่หน้าตั้งค่า: กด "ยกเลิก" การเชื่อม Drive แล้วกด "เชื่อม Drive" ใหม่ และกดอนุญาต')}</li>
+          <li>{t('Come back and tap Sync from Drive', 'กลับมากด Sync จาก Drive อีกครั้ง')}</li>
+        </ol>
+        <Link className="btn primary block" href="/settings"><Icon name="gear" />{t('Go to Settings', 'ไปหน้าตั้งค่า')}</Link>
+      </> : step ? <div className="empty"><span className="spin" /><div style={{ marginTop: 10 }}>{t('Comparing with Drive…', 'กำลังเทียบกับ Drive…')} {step !== '…' && <b>{step}</b>}</div></div>
+      : err ? <><div className="warn">{err}</div><button className="btn primary block" onClick={go}><Icon name="sync" />{t('Try again', 'ลองอีกครั้ง')}</button></>
+      : res && <>
+        <div className="totals"><div><b>{res.added.length}</b><span>{t('Added', 'เพิ่มใหม่')}</span></div><div><b>{res.renamed.length + res.moved.length}</b><span>{t('Renamed / moved', 'เปลี่ยนชื่อ / ย้าย')}</span></div><div><b>{res.removed.length}</b><span>{t('Removed', 'เอาออก')}</span></div></div>
+        {!res.added.length && !res.renamed.length && !res.moved.length && !res.removed.length && <div className="hint" style={{ margin: '8px 0' }}>{t('Already the same as Drive.', 'ตรงกับ Drive อยู่แล้ว ไม่มีอะไรเปลี่ยน')}</div>}
+        <ul className="synclist">
+          {res.added.map((x, i) => <li key={'a' + i}><Tag c="add">{t('New', 'ใหม่')}</Tag><span>{x.role === 'lecture' ? 'Lecture ' : x.role === 'group' ? t('Group ', 'กลุ่ม ') : ''}{x.name}<small>{x.auto ? t('Made for files sitting in the group folder', 'สร้างให้อัตโนมัติ เก็บไฟล์ที่วางในโฟลเดอร์กลุ่มตรงๆ') : x.where}{x.role === 'lecture' ? ' · ' + t('Private until you open it', 'ตั้งเป็น Private ไว้ก่อน') : ''}</small></span></li>)}
+          {res.renamed.map((x, i) => <li key={'r' + i}><Tag c="ren">{t('Renamed', 'ชื่อใหม่')}</Tag><span>{x.name}<small>{t('was ', 'เดิม: ')}{x.was}</small></span></li>)}
+          {res.moved.map((x, i) => <li key={'m' + i}><Tag c="ren">{t('Moved', 'ย้าย')}</Tag><span>{x.name}<small>{t('now in ', 'ตอนนี้อยู่ใน ')}{x.where}</small></span></li>)}
+          {res.removed.map((x, i) => <li key={'d' + i}><Tag c="del">{t('Removed', 'เอาออก')}</Tag><span>{x.name}<small>{t('Deleted in Drive', 'ถูกลบใน Drive แล้ว')}</small></span></li>)}
+          {res.skipped.map((x, i) => <li key={'s' + i}><Tag c="mut">{t('Skipped', 'ข้าม')}</Tag><span>{x.name}<small>{t('Folders inside a lecture are not used', 'โฟลเดอร์ย่อยใน lecture ไม่ได้ใช้')} · {x.where}</small></span></li>)}
+        </ul>
+        <button className="btn primary block" style={{ marginTop: 12 }} onClick={onClose}>{t('OK', 'ตกลง')}</button>
+      </>}
+    </Sheet>
+  )
+}

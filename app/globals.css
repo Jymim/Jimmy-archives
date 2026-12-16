@@ -255,3 +255,41 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .qrbig{position:fixed;inset:0;z-index:150;background:rgba(10,12,18,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;cursor:zoom-out;color:#fff;text-align:center}
 .qrbig .qrbox{width:min(70vw,62vh)!important;padding:16px}.qrbig h3{margin:0;font-size:clamp(1.1rem,2.6vw,1.8rem)}.qrbig p{margin:0;color:#b5bac6;word-break:break-all}
 .fr .dl{color:var(--th)}
+
+/* Sync from Drive */
+.synclist{list-style:none;margin:8px 0 0;padding:0;max-height:50vh;overflow:auto}
+.synclist li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);font-size:.9rem}
+.synclist li>span:last-child{flex:1;word-break:break-word}.synclist small{display:block;color:var(--mut);font-size:.78rem}
+.stag{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:6px;flex:none}
+.stag.add{background:var(--oksoft);color:var(--ok)}.stag.ren{background:var(--soft);color:var(--th)}.stag.del{background:#fdecec;color:#c62828}.stag.mut{background:color-mix(in srgb,var(--mut) 16%,transparent);color:var(--mut)}
+.syncsteps{margin:0 0 12px;padding-left:20px;font-size:.9rem}.syncsteps li{margin:6px 0}
+
+/* Visitor home: library */
+.libtop{display:flex;align-items:center;gap:12px;margin:4px 2px 14px}.libtop img{width:56px;height:56px;object-fit:contain;flex:none}
+.libtop h1{margin:0;font-size:1.6rem;line-height:1.1}.libtop small{color:var(--mut);font-size:.88rem}
+.libsearch{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px;height:48px;margin-bottom:16px;color:var(--mut)}
+.libsearch input{border:0;outline:0;flex:1;font-size:16px;background:none;color:var(--ink)}
+.shelf{margin-bottom:22px}
+.shh{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px}.shh b{font-size:1.08rem}.shh span{color:var(--mut);font-size:.85rem;flex:1}.shh a{color:var(--th);font-size:.85rem;font-weight:600}
+.shrow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 14px;border-bottom:10px solid #d9cfbf;border-radius:0 0 4px 4px;box-shadow:0 8px 10px -8px rgba(90,60,30,.35)}
+.book{scroll-snap-align:start;flex:none;width:136px;height:188px;border-radius:4px 10px 10px 4px;color:#fff!important;padding:14px 12px 12px 20px;position:relative;display:flex;flex-direction:column;box-shadow:2px 3px 8px rgba(0,0,0,.18);transition:transform .15s;text-decoration:none}
+.book:hover{transform:translateY(-4px)}
+.book::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.35)}
+.book b{font-size:.95rem;line-height:1.25;flex:1;word-break:break-word}
+.book small{font-size:.75rem;opacity:.92;display:flex;align-items:center;gap:4px}.book small .ico{width:14px;height:14px}
+.book .bnew{position:absolute;top:10px;right:-4px;background:#fff;color:#1f2430;font-size:.7rem;font-weight:700;padding:1px 8px;border-radius:6px 0 0 6px}
+.livecard{display:flex;align-items:center;gap:12px;color:#fff!important;border-radius:16px;padding:14px 16px;margin-bottom:16px;position:relative;overflow:hidden;text-decoration:none;
+  background:linear-gradient(110deg,#1f2430 0%,#2b3350 40%,#1f2430 80%);background-size:250% 100%;animation:lpop .5s cubic-bezier(.2,1.4,.4,1) both,lsweep 4s linear infinite,lglow 2s ease-in-out infinite}
+.livecard::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%);transform:translateX(-100%);animation:lshine 2.8s ease-in-out infinite}
+.livecard>*{position:relative;z-index:1}
+.livecard .lt{flex:1}.livecard small{display:block;color:#b8bdc9;font-size:.8rem}.livecard b{font-size:1.1rem}
+.livecard .ldot{width:12px;height:12px;border-radius:50%;background:#ff4d4d;position:relative;flex:none}
+.livecard .ldot::before,.livecard .ldot::after{content:"";position:absolute;inset:0;border-radius:50%;background:#ff4d4d;animation:lping 1.6s ease-out infinite}.livecard .ldot::after{animation-delay:.8s}
+.livecard .lgo{background:#fff;color:#1f2430;border-radius:12px;padding:10px 16px;font-weight:700;animation:lnudge 2s ease-in-out infinite}
+@keyframes lpop{from{opacity:0;transform:translateY(-12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes lsweep{to{background-position:-250% 0}}
+@keyframes lshine{0%,40%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes lping{from{transform:scale(1);opacity:.7}to{transform:scale(3.2);opacity:0}}
+@keyframes lglow{0%,100%{box-shadow:0 4px 14px rgba(255,77,77,.15)}50%{box-shadow:0 6px 26px rgba(255,77,77,.45)}}
+@keyframes lnudge{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.livecard,.livecard::after,.livecard .ldot::before,.livecard .ldot::after,.livecard .lgo{animation:none}}

@@ -6,7 +6,7 @@ Next.js บน Vercel + Firebase (Firestore, Authentication) + Google Drive (เ
 - ผู้เยี่ยมชมไม่ต้อง log in: อ่านไฟล์ Public, ดูวิดีโอ Public, เล่น Live quiz (ตั้งชื่อเล่น + ถ่ายรูปสด)
 - Admin = บัญชี Google แรกที่กดเข้าสู่ระบบในแอป (ถูกบันทึกไว้ที่ `config/owner` แล้วเปลี่ยนเป็นคนอื่นไม่ได้จากในแอป)
 - ไฟล์อยู่ใน Google Drive ของอาจารย์ที่ `Jimmy-archives/public` (ทุกคนที่มีลิงก์ดูได้) และ `Jimmy-archives/private`
-- แอปใช้สิทธิ์ `drive.file`: เห็นเฉพาะไฟล์ที่แอปสร้างเอง ไม่เห็นไฟล์อื่นใน Drive
+- แอปใช้สิทธิ์ `drive` (เต็ม) เพื่อให้ปุ่ม **Sync จาก Drive** เห็นไฟล์/โฟลเดอร์ที่อาจารย์ใส่ใน `Jimmy-archives` เอง (Sync จะดูเฉพาะในโฟลเดอร์นี้)
 
 ## ตั้งค่าครั้งแรก
 
@@ -20,7 +20,7 @@ Next.js บน Vercel + Firebase (Firestore, Authentication) + Google Drive (เ
 ### 2. Google Drive (Google Cloud โปรเจกต์เดียวกับ Firebase)
 1. https://console.cloud.google.com เลือกโปรเจกต์ `jimmy-archives`
 2. APIs & Services > Library > เปิด **Google Drive API**
-3. OAuth consent screen: User type External, ใส่ชื่อแอปและอีเมล, Scopes เพิ่ม `.../auth/drive.file`, แล้วกด **Publish app** (In production) เพื่อไม่ให้การเชื่อมหมดอายุทุก 7 วัน
+3. OAuth consent screen: User type External, ใส่ชื่อแอปและอีเมล, Scopes (Data access) เพิ่ม `.../auth/drive`, แล้วกด **Publish app** (In production) เพื่อไม่ให้การเชื่อมหมดอายุทุก 7 วัน
 4. Credentials > OAuth 2.0 Client IDs > `Web client (auto created by Google Service)` > คัดลอก **Client ID** และ **Client secret** (ถ้าไม่เห็น secret กด Add secret แล้วคัดลอกทันที)
 
 ### 3. Vercel
