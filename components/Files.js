@@ -8,6 +8,7 @@ import { viewUrl } from '@/lib/drive'
 
 export const typeName = (type, t) => ({ folder: t('Folder', 'โฟลเดอร์'), pdf: 'PDF', pptx: 'PowerPoint', doc: t('Document', 'เอกสาร'), sheet: t('Spreadsheet', 'ตาราง'), img: t('Image', 'รูปภาพ'), video: t('Video', 'วิดีโอ'), file: t('File', 'ไฟล์'), gslides: 'Google Slides', canva: 'Canva', gdoc: 'Google Docs', link: t('Link', 'ลิงก์') }[type] || type)
 
+export const VisBadge = ({ z }) => z === 'public' ? <span className="badge ok"><Icon name="globe" />Public</span> : <span className="badge mut"><Icon name="lock" />Private</span>
 export function StoreBadge({ f }) {
   const t = useT()
   if (f.type === 'folder') return null

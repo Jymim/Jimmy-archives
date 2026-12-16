@@ -36,8 +36,8 @@ export default function FileTree({ items, selId, onPick }) {
       <button className={'tr' + (on ? ' on' : '') + (!isF && !can ? ' dim' : '')} style={{ paddingLeft: depth * 22 }} onClick={() => click(n)} aria-expanded={isF ? isOpen : undefined} aria-current={on || undefined}>
         {Array.from({ length: depth }, (_, k) => <i key={k} className="tguide" style={{ left: k * 22 + 11 }} />)}
         <span className={'cv' + (isOpen ? ' open' : '')}>{isF && <Icon name="chevron" />}</span>
-        <span className={'fi ' + n.type}><Icon name={TYPE_ICON[n.type] || 'file'} /></span>
-        <span className="nm">{n.name}<small>{meta}</small></span>
+        <span className={'fi ' + (n.role === 'lecture' ? 'lec' : n.type)}><Icon name={n.role === 'lecture' ? 'book' : TYPE_ICON[n.type] || 'file'} /></span>
+        <span className="nm">{n.name}<small>{meta}{n.role === 'lecture' && n.zone === 'private' ? <> · <Icon name="lock" size={12} /> Private</> : null}</small></span>
         {on && <span className="go">{t('Presenting', 'กำลังเปิด')}</span>}
       </button>
       {isOpen && rows(n.id, depth + 1)}
@@ -48,7 +48,7 @@ export default function FileTree({ items, selId, onPick }) {
   return (<>
     <label className="tsearch"><Icon name="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder={t('Search file names', 'ค้นหาชื่อไฟล์')} aria-label={t('Search file names', 'ค้นหาชื่อไฟล์')} />
       {q && <button onClick={() => setQ('')} aria-label={t('Clear', 'ล้าง')}><Icon name="x" /></button>}</label>
-    {zone('public', 'globe', 'Public')}
-    {zone('private', 'lock', 'Private')}
+    {zone('top', 'folder', t('Groups', 'กลุ่ม'))}
+    {(kids.public?.length || kids.private?.length) ? <>{kids.public?.length ? zone('public', 'globe', t('Older files · Public', 'ไฟล์เดิม · Public')) : null}{kids.private?.length ? zone('private', 'lock', t('Older files · Private', 'ไฟล์เดิม · Private')) : null}</> : null}
   </>)
 }

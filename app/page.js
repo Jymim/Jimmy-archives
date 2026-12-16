@@ -4,40 +4,48 @@ import Link from 'next/link'
 import Icon from '@/components/Icon'
 import { useT } from '@/components/Lang'
 import { useMe } from '@/lib/me'
-import { allItems, col, ref, getDocs, onSnapshot } from '@/lib/db'
-import { FileRow, Viewer } from '@/components/Files'
+import { allItems, ref, onSnapshot } from '@/lib/db'
+import { VisBadge } from '@/components/Files'
+import { organise } from '@/lib/lectures'
 import { firebaseReady } from '@/lib/firebase'
 
 function AdminHome() {
   const t = useT()
-  const [items, setItems] = useState(null), [nq, setNq] = useState(0), [live, setLive] = useState(null), [view, setView] = useState(null)
+  const [items, setItems] = useState(null), [live, setLive] = useState(null), [open, setOpen] = useState(() => new Set())
   useEffect(() => {
     allItems(true).then(setItems).catch(() => setItems([]))
-    getDocs(col('quizzes')).then(s => setNq(s.size)).catch(() => {})
     return onSnapshot(ref('config', 'live'), s => setLive(s.exists() && s.data().gameId ? s.data() : null), () => {})
   }, [])
-  const files = (items || []).filter(i => i.type !== 'folder')
-  const recent = [...files].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 5)
+  const o = organise(items || [])
+  useEffect(() => { try { setOpen(new Set(JSON.parse(localStorage.getItem('ja_home_open') || '[]'))) } catch {} }, [])
+  const tog = id => setOpen(x => { const n = new Set(x); n.has(id) ? n.delete(id) : n.add(id); try { localStorage.setItem('ja_home_open', JSON.stringify([...n])) } catch {} return n })
   return (<>
     <div className="pghead"><h1>{t('Welcome back', 'สวัสดีครับ อาจารย์')}</h1></div>
     {live && <div className="hostc"><div style={{ flex: 1 }}><small><span className="live" />{t('Live quiz now', 'quiz ที่เปิดอยู่')}</small><b style={{ fontSize: '1.2rem' }}>{live.title}</b></div><Link className="btn solid" href="/live">{t('Open', 'ไปที่ห้อง')}</Link></div>}
     <div className="totals">
-      <div><b>{items ? files.filter(i => i.zone === 'public').length : '–'}</b><span>{t('Public files', 'ไฟล์ Public')}</span></div>
-      <div><b>{items ? files.filter(i => i.zone === 'private').length : '–'}</b><span>{t('Private files', 'ไฟล์ Private')}</span></div>
-      <div><b>{nq}</b><span>Quiz</span></div>
+      <div><b>{items ? o.groups.length : '–'}</b><span>{t('Groups', 'กลุ่ม')}</span></div>
+      <div><b>{items ? o.lectures.length : '–'}</b><span>Lecture</span></div>
+      <div><b>{items ? o.lectures.reduce((a, l) => a + o.filesOf(l.id).length, 0) : '–'}</b><span>{t('Files', 'ไฟล์')}</span></div>
     </div>
     <div className="sec"><b>{t('Shortcuts', 'ทางลัด')}</b></div>
     <div className="grid2">
-      <Link className="tile" href="/files"><span className="ti"><Icon name="upload" /></span><b>{t('Upload files', 'อัปโหลดไฟล์')}</b><small>{t('Into Google Drive', 'เข้า Google Drive')}</small></Link>
+      <Link className="tile" href="/files?new=1"><span className="ti"><Icon name="upload" /></span><b>{t('Upload files', 'อัปโหลดไฟล์')}</b><small>{t('Into Google Drive', 'เข้า Google Drive')}</small></Link>
       <Link className="tile" href="/live"><span className="ti"><Icon name="cast" /></span><b>{t('Start lecture', 'เริ่มสอน')}</b><small>{t('Full screen with quiz', 'นำเสนอเต็มจอ พร้อม quiz')}</small></Link>
       <Link className="tile" href="/quiz/new"><span className="ti"><Icon name="plus" /></span><b>{t('New quiz', 'สร้าง quiz')}</b><small>{t('Linked or standalone', 'ผูกกับ lecture หรือแยกเดี่ยว')}</small></Link>
       <Link className="tile" href="/videos?add=1"><span className="ti"><Icon name="video" /></span><b>{t('Add video', 'เพิ่มวิดีโอ')}</b><small>YouTube / Google Drive</small></Link>
     </div>
-    <div className="sec"><b>{t('Recent files', 'ไฟล์ล่าสุด')}</b><Link href="/files" className="hint">{t('See all', 'ดูทั้งหมด')}</Link></div>
+    <div className="sec"><b>{t('Lectures by group', 'Lecture ตามกลุ่ม')}</b><Link href="/files" className="hint">{t('Manage in File manager', 'จัดการในคลังไฟล์')}</Link></div>
     {items === null ? <div className="empty"><span className="spin" /></div>
-      : recent.length ? <div className="fm">{recent.map(f => <FileRow key={f.id} f={f} admin onOpen={() => setView(f)} />)}</div>
-      : <div className="card empty">{t('No files yet. Start in the File manager.', 'ยังไม่มีไฟล์ เริ่มที่หน้าคลังไฟล์ได้เลย')}</div>}
-    {view && <Viewer f={view} admin onClose={() => setView(null)} />}
+      : !o.groups.length ? <div className="card empty">{t('No lectures yet. Start with New lecture in the File manager.', 'ยังไม่มี lecture เริ่มที่ "สร้าง lecture" ในหน้าคลังไฟล์ได้เลย')}</div>
+      : o.groups.map(g => { const ls = o.lecturesOf(g.id), op = open.has(g.id); return (
+        <div className="gcard" key={g.id}>
+          <button className="gh" onClick={() => tog(g.id)} aria-expanded={op}><span className="fi folder"><Icon name="folder" /></span>
+            <span className="fn"><b>{g.name}</b><small>{ls.length} lecture · {ls.filter(l => l.zone === 'public').length} Public</small></span><span className="cv"><Icon name="chevron" /></span></button>
+          {op && <div className="gbody">{ls.length ? ls.map(l => (
+            <div className="fr" key={l.id}><span className="fi lec"><Icon name="book" /></span>
+              <Link className="fn" href={`/files?l=${l.id}`}><b>{l.name}</b><small>{o.filesOf(l.id).length} {t('files', 'ไฟล์')} <VisBadge z={l.zone} /></small></Link>
+              <Icon name="chevron" /></div>)) : <div className="hint" style={{ padding: '8px 0' }}>{t('No lectures yet', 'ยังไม่มี lecture')}</div>}</div>}
+        </div>) })}
   </>)
 }
 

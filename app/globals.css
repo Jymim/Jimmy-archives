@@ -238,3 +238,13 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .tr.dim{opacity:.5}.tr .go{color:var(--th);font-size:.8rem;font-weight:700;white-space:nowrap}
 .tguide{position:absolute;top:0;bottom:0;border-left:1.5px solid var(--line)}
 .flash{animation:flash 1.2s ease-out}@keyframes flash{0%{box-shadow:0 0 0 4px var(--th)}100%{box-shadow:var(--shadow)}}
+/* groups and lectures */
+.fi.lec{background:var(--rsoft);color:var(--rnd)}
+.lhead{display:flex;gap:12px;align-items:center;margin:4px 0 12px}.lhead .fi{width:48px;height:48px;border-radius:14px}.lhead h1{margin:0;flex:1;font-size:1.35rem;line-height:1.2;word-break:break-word}
+.pick{display:flex;gap:8px;align-items:center;font-size:.9rem;padding:6px 0;border-top:1px solid var(--line);margin-top:6px}.pick span{flex:1;word-break:break-word}
+.flabel{display:block;font-size:.875rem;color:var(--mut);margin:0 0 4px}
+.crumbs .cur{color:var(--ink)}.crumbs span.cur{padding:4px 6px;font-weight:600}
+.gcard{background:var(--card);border-radius:16px;box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden}
+.gh{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;text-align:left;color:var(--ink)}.gh .fn{flex:1}.gh .fn b{display:block;font-size:1.02rem}.gh .fn small{color:var(--mut);font-size:.8rem}
+.gh .cv{color:var(--mut);transition:transform .2s;display:grid}.gh[aria-expanded=true] .cv{transform:rotate(90deg)}
+.gbody{padding:0 14px 6px 64px}@media(max-width:480px){.gbody{padding-left:14px}}
