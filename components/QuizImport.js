@@ -8,7 +8,7 @@ import { Spin } from './Spin'
 import { useT } from './Lang'
 import { Shape, DEFAULT_RULES } from './quizkit'
 import { col, ref, addDoc, getDoc, updateDoc, allItems, PRESENTABLE } from '@/lib/db'
-import { parseRows, readQuizFile, downloadTemplate } from '@/lib/quizfile'
+import { parseRows, readQuizFile } from '@/lib/quizfile'
 import { toast } from '@/lib/toast'
 
 export default function QuizImport({ quizzes, onClose, onDone }) {
@@ -25,7 +25,6 @@ export default function QuizImport({ quizzes, onClose, onDone }) {
     catch { setRows(null); setFname(''); setErr(t(`Could not read ${f.name}. Use .xlsx or .csv.`, `อ่านไฟล์ ${f.name} ไม่ได้ ใช้ไฟล์ .xlsx หรือ .csv`)) }
     finally { setReading(false) }
   }
-  async function template() { setBusy('tpl'); try { await downloadTemplate() } catch (e) { toast(e.message) } finally { setBusy('') } }
 
   const good = rows ? rows.filter(r => !r.errs.length) : [], bad = rows ? rows.filter(r => r.errs.length) : []
   const n = skipBad || !bad.length ? good.length : 0
@@ -54,7 +53,7 @@ export default function QuizImport({ quizzes, onClose, onDone }) {
     <Sheet wide title={t('Import quiz from a file', 'นำเข้า quiz จากไฟล์')} onClose={onClose}>
       <div className="card"><Step k={1}>{t('Template', 'ไฟล์แม่แบบ')}</Step>
         <div className="hint" style={{ marginBottom: 10 }}>{t('1 row = 1 question · correct answer 1–4 (or A–D / ก–ง) · time can be left empty to use the quiz default · add pictures in the app afterwards', '1 แถว = 1 ข้อ · ข้อที่ถูกใส่ 1–4 (หรือ ก–ง) · เวลาเว้นว่างได้ จะใช้ค่าเริ่มต้นของ quiz · รูปค่อยเพิ่มในแอปทีหลัง')}</div>
-        <button className="btn sm" onClick={template} disabled={busy === 'tpl'}>{busy === 'tpl' ? <Spin /> : <Icon name="download" />}{t('Download Excel template', 'ดาวน์โหลดแม่แบบ Excel')}</button></div>
+        <a className="btn sm" href="/quiz-template.xlsx" download="Jimmy-Archives-quiz-template.xlsx"><Icon name="download" />{t('Download Excel template', 'ดาวน์โหลดแม่แบบ Excel')}</a></div>
 
       <div className="card"><Step k={2}>{t('Choose file', 'เลือกไฟล์')}</Step>
         <input ref={file} type="file" accept=".xlsx,.csv" hidden onChange={e => { pick(e.target.files[0]); e.target.value = '' }} />
