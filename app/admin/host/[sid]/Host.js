@@ -19,19 +19,19 @@ export default function Host({ sid, pin, url, qr, base }) {
   if (!s) return <div className="wrap"><div className="empty">Loading</div></div>
   const board = (st.players || []).slice(0, 8)
   return (
-    <div style={{ minHeight: '100vh', background: '#0b3d3f', color: '#fff', padding: 24 }}>
+    <div style={{ minHeight: '100vh', background: 'color-mix(in srgb,var(--th) 25%,#0a1114)', color: '#fff', padding: 24 }}>
       <div className="row" style={{ justifyContent: 'space-between', maxWidth: 1100, margin: 'auto' }}>
-        <Link href="/admin" style={{ color: '#9fd', flex: '0 0 auto' }}>Exit</Link>
+        <Link href="/admin" style={{ color: '#fff', flex: '0 0 auto' }}>Exit</Link>
         <span style={{ flex: '0 0 auto' }}>{st.players.length} players</span>
       </div>
       <div style={{ maxWidth: 1100, margin: 'auto' }}>
         {s.state === 'lobby' && (
           <div style={{ textAlign: 'center' }}>
             <h1 style={{ fontSize: 28 }}>Join at {url.replace(/\/join.*/, '').replace(/^https?:\/\//, '')}/join</h1>
-            <div style={{ fontSize: 72, fontWeight: 800, letterSpacing: 8, color: 'var(--orange)' }}>{pin}</div>
+            <div style={{ fontSize: 72, fontWeight: 800, letterSpacing: 8, color: 'var(--th)' }}>{pin}</div>
             <img src={qr} alt="QR code to join" width={300} height={300} style={{ background: '#fff', padding: 8, borderRadius: 12 }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', margin: '20px 0' }}>
-              {st.players.map(p => <span key={p.id} className="tag" style={{ background: '#fff', color: '#0b3d3f', fontSize: 16, padding: '6px 12px' }}><PlayerIcon name={p.icon} size={20} />{p.nickname}</span>)}
+              {st.players.map(p => <span key={p.id} className="tag" style={{ background: '#fff', color: '#14161b', fontSize: 16, padding: '6px 12px' }}><PlayerIcon name={p.icon} size={20} />{p.nickname}</span>)}
             </div>
             <button className="btn" style={{ fontSize: 20, padding: '12px 28px' }} disabled={busy || !st.players.length} onClick={() => act('next')}>Start</button>
           </div>)}
@@ -62,7 +62,7 @@ export default function Host({ sid, pin, url, qr, base }) {
 }
 function Board({ list }) {
   return (<div style={{ margin: '20px auto', maxWidth: 560, textAlign: 'left' }}>
-    {list.map((p, i) => (<div key={p.id} className="row" style={{ background: i === 0 ? 'var(--orange)' : '#12595c', borderRadius: 10, padding: '8px 14px', margin: '6px 0', flexWrap: 'nowrap' }}>
+    {list.map((p, i) => (<div key={p.id} className="row" style={{ background: i === 0 ? 'var(--th)' : 'color-mix(in srgb,var(--th) 30%,#0b1215)', borderRadius: 10, padding: '8px 14px', margin: '6px 0', flexWrap: 'nowrap' }}>
       <b style={{ flex: '0 0 28px' }}>{i + 1}</b><PlayerIcon name={p.icon} size={22} /><span style={{ flex: 4 }}>{p.nickname}</span><b style={{ flex: '0 0 auto' }}>{p.score}</b></div>))}
   </div>)
 }

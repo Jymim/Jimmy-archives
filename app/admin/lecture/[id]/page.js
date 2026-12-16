@@ -19,7 +19,7 @@ export default async function EditLecture({ params }) {
   ])
   return (
     <>
-      <Top admin />
+      <Top />
       <div className="wrap">
         <Link href="/admin"><Icon name="back" /> Back</Link>
         <form action={saveLecture} className="box">

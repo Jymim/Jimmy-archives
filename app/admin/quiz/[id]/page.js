@@ -14,7 +14,7 @@ export default async function Quiz({ params }) {
     db.from('ja_questions').select('*').eq('quiz_id', id).order('sort').order('id'),
     db.from('ja_sessions').select('id, pin, created_at, state').eq('quiz_id', id).order('created_at', { ascending: false }).limit(10),
   ])
-  return (<><Top admin /><div className="wrap">
+  return (<><Top /><div className="wrap">
     <Link href="/admin"><Icon name="back" /> Back</Link>
     <h2>{quiz.title}</h2>
     <form action={startSession}><input type="hidden" name="quiz_id" value={id} /><button className="btn" disabled={!(qs || []).length}>Start a live game</button></form>

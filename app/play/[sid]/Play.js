@@ -30,7 +30,7 @@ export default function Play({ sid }) {
     <div className="wrap" style={{ maxWidth: 560 }}>
       {s.state === 'lobby' && <div className="empty"><h2>You are in</h2>Waiting for the host to start.</div>}
       {s.state === 'question' && (<>
-        <div className="row" style={{ justifyContent: 'space-between' }}><b>Question {s.q_index + 1} / {s.q_total}</b><b style={{ flex: '0 0 auto', color: left <= 5 ? '#c0392b' : 'var(--teal-d)' }}>{left}s</b></div>
+        <div className="row" style={{ justifyContent: 'space-between' }}><b>Question {s.q_index + 1} / {s.q_total}</b><b style={{ flex: '0 0 auto', color: left <= 5 ? '#c0392b' : 'var(--th)' }}>{left}s</b></div>
         {picked !== null
           ? <div className="empty"><h2>Answer sent</h2>Wait for the results.</div>
           : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>

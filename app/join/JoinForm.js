@@ -23,7 +23,7 @@ export default function JoinForm({ pin: p0 }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: 8 }}>
         {Object.keys(ICONS).map(k => (
           <button type="button" key={k} onClick={() => setIcon(k)} aria-label={k}
-            style={{ padding: 8, borderRadius: 10, border: '2px solid ' + (icon === k ? 'var(--orange)' : 'var(--line)'), background: icon === k ? '#fff4e6' : '#fff', color: 'var(--teal-d)', cursor: 'pointer' }}>
+            style={{ padding: 8, borderRadius: 10, border: '2px solid ' + (icon === k ? 'var(--th)' : 'var(--line)'), background: icon === k ? 'color-mix(in srgb,var(--th) 12%,var(--card))' : 'var(--card)', color: 'var(--th)', cursor: 'pointer' }}>
             <PlayerIcon name={k} />
           </button>
         ))}

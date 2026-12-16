@@ -16,7 +16,7 @@ export default async function Admin() {
   ])
   return (
     <>
-      <Top admin />
+      <Top />
       <div className="wrap">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h2 style={{ margin: 0 }}>Manage lectures</h2>

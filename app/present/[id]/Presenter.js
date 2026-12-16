@@ -20,8 +20,8 @@ export default function Presenter({ title, src, openUrl, isPdf, back }) {
   if (!src) return <div className="wrap"><div className="empty">This link cannot be shown here. <a href={openUrl} target="_blank" rel="noreferrer">Open it directly</a></div></div>
   return (
     <div ref={box} style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#000' }}>
-      <div className="row" style={{ background: '#0b3d3f', color: '#fff', padding: '6px 12px', flexWrap: 'nowrap', gap: 10 }}>
-        <Link href={back} style={{ color: '#9fd', flex: '0 0 auto' }}>Back</Link>
+      <div className="row" style={{ background: '#14161b', color: '#fff', padding: '6px 12px', flexWrap: 'nowrap', gap: 10 }}>
+        <Link href={back} style={{ color: '#fff', flex: '0 0 auto' }}>Back</Link>
         <span style={{ flex: 3, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{title}</span>
         {msg && <span style={{ flex: 3, fontSize: 12 }}>{msg}</span>}
         <b style={{ flex: '0 0 auto', fontVariantNumeric: 'tabular-nums' }}>{fmt(sec)}</b>
