@@ -248,3 +248,10 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .gh{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;text-align:left;color:var(--ink)}.gh .fn{flex:1}.gh .fn b{display:block;font-size:1.02rem}.gh .fn small{color:var(--mut);font-size:.8rem}
 .gh .cv{color:var(--mut);transition:transform .2s;display:grid}.gh[aria-expanded=true] .cv{transform:rotate(90deg)}
 .gbody{padding:0 14px 6px 64px}@media(max-width:480px){.gbody{padding-left:14px}}
+
+/* QR for the audience to download the lecture's files */
+.qrfloat{position:absolute;top:12px;right:12px;z-index:5;background:#fff;border-radius:14px;padding:8px 8px 6px;box-shadow:0 6px 24px rgba(0,0,0,.3);cursor:zoom-in;width:clamp(110px,16%,190px);text-align:center;color:#1d2433}
+.qrfloat .qrbox{width:100%!important;padding:0}.qrfloat b{display:block;font-size:.72rem;line-height:1.25;margin-top:4px}
+.qrbig{position:fixed;inset:0;z-index:150;background:rgba(10,12,18,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;cursor:zoom-out;color:#fff;text-align:center}
+.qrbig .qrbox{width:min(70vw,62vh)!important;padding:16px}.qrbig h3{margin:0;font-size:clamp(1.1rem,2.6vw,1.8rem)}.qrbig p{margin:0;color:#b5bac6;word-break:break-all}
+.fr .dl{color:var(--th)}

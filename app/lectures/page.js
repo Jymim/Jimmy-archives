@@ -4,6 +4,8 @@ import { useSearchParams } from 'next/navigation'
 import { useT } from '@/components/Lang'
 import { FileRow, Crumbs, Viewer } from '@/components/Files'
 import { watchFolder, getItem, sortItems } from '@/lib/db'
+import { downloadUrl, folderUrl } from '@/lib/drive'
+import Icon from '@/components/Icon'
 
 // Visitors: read-only view of the public side.
 function Browse() {
@@ -11,6 +13,7 @@ function Browse() {
   const f = sp.get('f') && sp.get('f') !== 'private' ? sp.get('f') : 'top'
   const root = f === 'top' || f === 'public'
   const [trail, setTrail] = useState([]), [kids, setKids] = useState(null), [view, setView] = useState(null), [err, setErr] = useState(false)
+  const here = !root && trail.length ? trail[trail.length - 1] : null
   useEffect(() => {
     setKids(null); setErr(false)
     let live = true
@@ -29,7 +32,8 @@ function Browse() {
     <Crumbs zone="top" trail={trail} base="/lectures" rootLabel={t('All', 'ทั้งหมด')} />
     {err ? <div className="card empty">{t('This folder is not available.', 'โฟลเดอร์นี้เปิดไม่ได้')}</div>
       : kids === null ? <div className="empty"><span className="spin" /></div>
-      : <div className="fm">{kids.length ? kids.map(k => <FileRow key={k.id} f={k} href={k.type === 'folder' ? `/lectures?f=${k.id}` : undefined} onOpen={() => setView(k)} />) : <div className="empty">{t('Nothing here yet', 'ยังไม่มีเนื้อหา')}</div>}</div>}
+      : <div className="fm">{kids.length ? kids.map(k => <FileRow key={k.id} f={k} href={k.type === 'folder' ? `/lectures?f=${k.id}` : undefined} onOpen={() => setView(k)} dl={k.type !== 'folder' && k.driveId ? downloadUrl(k.driveId) : undefined} />) : <div className="empty">{t('Nothing here yet', 'ยังไม่มีเนื้อหา')}</div>}</div>}
+    {here?.role === 'lecture' && here.driveId && kids?.some(k => k.driveId) && <a className="btn block primary" style={{ marginTop: 12 }} href={folderUrl(here.driveId)} target="_blank" rel="noreferrer"><Icon name="download" />{t('Download all (opens the folder in Google Drive)', 'โหลดทั้งหมด (เปิดโฟลเดอร์ใน Google Drive)')}</a>}
     {view && <Viewer f={view} onClose={() => setView(null)} />}
   </>)
 }

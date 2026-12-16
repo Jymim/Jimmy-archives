@@ -8,6 +8,7 @@ import { useT } from '../Lang'
 import { openPdf, drawPage, savedOffline, saveOffline } from '@/lib/pdf'
 import { embedFor } from '@/lib/db'
 import { toast } from '@/lib/toast'
+import QR from '../QR'
 
 const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
@@ -29,8 +30,26 @@ function Thumb({ pdf, n, on, onClick }) {
   return <button className={on ? 'on' : ''} onClick={onClick} aria-label={`${n}`}><canvas ref={c} /><span>{n}</span></button>
 }
 
+// QR in the top-right corner: audience scans it to open this lecture's folder and download the files
+function QrFloat({ url, onBig }) {
+  const t = useT()
+  return <button className="qrfloat" onClick={onBig} aria-label={t('Enlarge QR', 'ขยาย QR')}><QR text={url} size={170} /><b>{t('Scan to download', 'สแกนโหลดเอกสาร')}</b></button>
+}
+function QrBig({ url, onClose }) {
+  const t = useT()
+  return <div className="qrbig" role="dialog" onClick={onClose}><QR text={url} size={480} /><h3>{t('Scan to download this lecture\'s files', 'สแกนเพื่อโหลดเอกสาร lecture นี้')}</h3><p>{url.replace(/^https?:\/\//, '')}</p><p>{t('Tap anywhere to close', 'แตะที่ไหนก็ได้เพื่อย่อกลับ')}</p></div>
+}
+
 export default function Presenter({ item, onQuiz }) {
   const t = useT()
+  const canQr = item.zone !== 'private'
+  const [qr, setQr] = useState(false), [qrBig, setQrBig] = useState(false), [qrUrl, setQrUrl] = useState('')
+  useEffect(() => {
+    const p = item.parent && !['top', 'public', 'private'].includes(item.parent) ? `?f=${item.parent}` : ''
+    setQrUrl(`${location.origin}/lectures${p}`)
+  }, [item.parent])
+  useEffect(() => { if (!canQr) { setQr(false); setQrBig(false) } }, [canQr])
+  const toggleQr = () => { setQr(v => !v); setQrBig(false) }
   const isPdf = item.type === 'pdf' && item.driveId
   const [pdf, setPdf] = useState(null), [err, setErr] = useState(''), [page, setPage] = useState(1)
   const [laser, setLaser] = useState(false), [fs, setFs] = useState(false), [idle, setIdle] = useState(false)
@@ -63,10 +82,10 @@ export default function Presenter({ item, onQuiz }) {
       if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(1) }
       else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(-1) }
       else if (e.key === 'l' || e.key === 'L') setLaser(v => !v)
-      else if (e.key === 'Escape') exitFs()
+      else if (e.key === 'Escape') { if (qrBig) setQrBig(false); else exitFs() }
     }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
-  }, [fs, go]) // eslint-disable-line
+  }, [fs, go, qrBig]) // eslint-disable-line
   // hide the buttons after 2.5 s without moving
   useEffect(() => {
     if (!fs) return
@@ -86,12 +105,13 @@ export default function Presenter({ item, onQuiz }) {
     ? (err ? <div className="empty">{err}</div> : !pdf ? <div className="empty"><span className="spin" /></div> : <canvas ref={small} />)
     : <iframe src={embed} title={item.name} allow="fullscreen" allowFullScreen />
   return (<>
-    <div ref={stageBox}><Laser on={laser && !fs} className="stage">{stageInner}</Laser></div>
+    <div ref={stageBox} style={{ position: 'relative' }}><Laser on={laser && !fs} className="stage">{stageInner}</Laser>{qr && !fs && qrUrl && <QrFloat url={qrUrl} onBig={() => setQrBig(true)} />}</div>
     <div className="slidebar">
       {isPdf && <><button className="icb" onClick={() => go(-1)} disabled={page <= 1} aria-label={t('Previous slide', 'สไลด์ก่อน')}><Icon name="back" /></button>
         <span className="n">{page} / {n || '–'}</span>
         <button className="icb" onClick={() => go(1)} disabled={page >= n} aria-label={t('Next slide', 'สไลด์ถัดไป')}><Icon name="chevron" /></button></>}
       <button className={'icb' + (laser ? ' on' : '')} onClick={() => setLaser(v => !v)} aria-label="Laser pointer" aria-pressed={laser}><Icon name="laser" /></button>
+      {canQr && <button className={'icb' + (qr ? ' on' : '')} onClick={toggleQr} aria-label={t('QR to download files', 'QR โหลดเอกสาร')} aria-pressed={qr}><Icon name="qr" /></button>}
       <button className="btn sm" onClick={() => setRun(r => !r)}><Icon name={run ? 'pause' : 'clock'} />{fmt(sec)}</button>
       <span style={{ flex: 1 }} />
       {isPdf && <button className="btn sm" onClick={keep} disabled={saving || saved}>{saving ? <Spin /> : <Icon name={saved ? 'check' : 'offline'} />}{saved ? t('Saved offline', 'เก็บไว้ในเครื่องแล้ว') : t('Save offline', 'เก็บไว้ใช้ offline')}</button>}
@@ -101,15 +121,19 @@ export default function Presenter({ item, onQuiz }) {
     {fs && <div className={'fs' + (idle ? ' idle' : '')} role="dialog" aria-label={t('Presenting', 'นำเสนอเต็มจอ')}>
       <div className="fstage" ref={fsBox}>
         <Laser on={laser} className="fstage-in" >{isPdf ? <canvas ref={big} /> : <iframe src={embed} title={item.name} allow="fullscreen" />}</Laser>
+        {qr && qrUrl && <QrFloat url={qrUrl} onBig={() => setQrBig(true)} />}
         {isPdf && !laser && <><button className="tap l" aria-label={t('Previous', 'ก่อนหน้า')} onClick={() => go(-1)} /><button className="tap r" aria-label={t('Next', 'ถัดไป')} onClick={() => go(1)} /></>}
       </div>
       <div className="ctl">
         {isPdf && <><button onClick={() => go(-1)} aria-label={t('Previous slide', 'สไลด์ก่อน')}><Icon name="back" /></button><span className="n">{page} / {n}</span><button onClick={() => go(1)} aria-label={t('Next slide', 'สไลด์ถัดไป')}><Icon name="chevron" /></button></>}
         <button className={laser ? 'on' : ''} onClick={() => setLaser(v => !v)}><Icon name="laser" />Laser</button>
+        {canQr && <button className={qr ? 'on' : ''} onClick={toggleQr} aria-pressed={qr}><Icon name="qr" />QR</button>}
         <button onClick={() => setRun(r => !r)} aria-label={t('Timer', 'จับเวลา')}><Icon name={run ? 'pause' : 'play'} /></button><span className="tm">{fmt(sec)}</span>
         {onQuiz && <button onClick={() => { exitFs(); onQuiz() }}><Icon name="quiz" />Quiz</button>}
         <button onClick={exitFs}><Icon name="x" />{t('Exit', 'ออก')}</button>
       </div>
+      {qrBig && <QrBig url={qrUrl} onClose={() => setQrBig(false)} />}
     </div>}
+    {qrBig && !fs && <QrBig url={qrUrl} onClose={() => setQrBig(false)} />}
   </>)
 }
