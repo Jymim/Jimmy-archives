@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { submitAnswer, myStatus } from '../../quiz-actions'
+import { useT } from '@/components/Lang'
 
 const COLORS = ['#0f8b8d', '#f08a24', '#3b6fb6', '#8a5cb0']
 export default function Play({ sid }) {
+  const t = useT()
   const sb = useRef(null)
   const [s, setS] = useState(null), [pid, setPid] = useState(null), [mine, setMine] = useState(null), [picked, setPicked] = useState(null), [left, setLeft] = useState(0)
   useEffect(() => { try { setPid(localStorage.getItem('ja-player-' + sid)) } catch {} }, [sid])
@@ -22,31 +24,31 @@ export default function Play({ sid }) {
     const t = setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 250); return () => clearInterval(t)
   }, [s?.state, s?.q_index, s?.q_started_at])
 
-  if (!pid) return <div className="wrap"><div className="empty">You have not joined this game. <a href="/join">Join with a PIN</a></div></div>
-  if (!s) return <div className="wrap"><div className="empty">Loading</div></div>
+  if (!pid) return <div><div className="empty">{t('You have not joined this game.', 'คุณยังไม่ได้เข้าร่วมเกมนี้')} <a href="/join">{t('Join with a PIN', 'เข้าร่วมด้วย PIN')}</a></div></div>
+  if (!s) return <div><div className="empty">{t('Loading', 'กำลังโหลด')}</div></div>
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL
   async function pick(i) { if (picked !== null || left <= 0) return; setPicked(i); await submitAnswer(sid, pid, s.q_index, i) }
   return (
-    <div className="wrap" style={{ maxWidth: 560 }}>
-      {s.state === 'lobby' && <div className="empty"><h2>You are in</h2>Waiting for the host to start.</div>}
+    <div style={{ padding: "0 14px" }}>
+      {s.state === 'lobby' && <div className="empty"><h2>{t('You are in', 'เข้าร่วมแล้ว')}</h2>{t('Waiting for the host to start.', 'รอผู้สอนเริ่มเกม')}</div>}
       {s.state === 'question' && (<>
-        <div className="row" style={{ justifyContent: 'space-between' }}><b>Question {s.q_index + 1} / {s.q_total}</b><b style={{ flex: '0 0 auto', color: left <= 5 ? '#c0392b' : 'var(--th)' }}>{left}s</b></div>
+        <div className="row" style={{ justifyContent: 'space-between' }}><b>{t('Question', 'ข้อ')} {s.q_index + 1} / {s.q_total}</b><b style={{ flex: '0 0 auto', color: left <= 5 ? '#c0392b' : 'var(--th)' }}>{left}s</b></div>
         {picked !== null
-          ? <div className="empty"><h2>Answer sent</h2>Wait for the results.</div>
+          ? <div className="empty"><h2>{t('Answer sent', 'ส่งคำตอบแล้ว')}</h2>{t('Wait for the results.', 'รอดูผล')}</div>
           : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
               {(s.current?.choices || []).map((c, i) => (
                 <button key={i} onClick={() => pick(i)} style={{ background: COLORS[i], color: '#fff', border: 0, borderRadius: 12, minHeight: 110, fontSize: 18, padding: 10, cursor: 'pointer' }}>{c}</button>
               ))}
             </div>}
-        <p className="mute" style={{ textAlign: 'center' }}>Read the question on the main screen</p>
+        <p className="mute" style={{ textAlign: 'center' }}>{t('Read the question on the main screen', 'อ่านคำถามบนจอหลัก')}</p>
       </>)}
       {s.state === 'reveal' && (
         <div className="empty">
-          <h2>{mine?.last ? (mine.last.choice === s.reveal?.correct ? 'Correct' : 'Not this time') : 'No answer'}</h2>
-          {mine?.last?.points ? <div>+{mine.last.points} points</div> : null}
-          {mine && <p>Rank {mine.rank} of {mine.total} · {mine.score} points</p>}
+          <h2>{mine?.last ? (mine.last.choice === s.reveal?.correct ? t('Correct', 'ถูกต้อง') : t('Not this time', 'ครั้งนี้ยังไม่ถูก')) : t('No answer', 'ไม่ได้ตอบ')}</h2>
+          {mine?.last?.points ? <div>+{mine.last.points} {t('points', 'คะแนน')}</div> : null}
+          {mine && <p>{t('Rank', 'อันดับ')} {mine.rank} / {mine.total} · {mine.score} {t('points', 'คะแนน')}</p>}
         </div>)}
-      {s.state === 'ended' && <div className="empty"><h2>Game over</h2>{mine && <p>You finished {mine.rank} of {mine.total} with {mine.score} points.</p>}</div>}
+      {s.state === 'ended' && <div className="empty"><h2>{t('Game over', 'จบเกม')}</h2>{mine && <p>{t('You finished', 'คุณได้อันดับ')} {mine.rank} / {mine.total} · {mine.score} {t('points', 'คะแนน')}</p>}</div>}
     </div>
   )
 }

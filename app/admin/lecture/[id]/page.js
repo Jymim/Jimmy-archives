@@ -1,60 +1,56 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import Top from '@/components/Top'
 import Icon from '@/components/Icon'
 import { requireAdmin } from '@/lib/auth'
 import { adminClient } from '@/lib/supabase/admin'
+import { serverT } from '@/lib/lang-server'
 import { saveLecture, deleteLecture, addItem, deleteItem } from '../../actions'
 export const dynamic = 'force-dynamic'
 
 export default async function EditLecture({ params }) {
-  await requireAdmin()
-  const { id } = await params
-  const db = adminClient()
-  const { data: l } = await db.from('ja_lectures').select('*').eq('id', id).maybeSingle()
-  if (!l) notFound()
+  await requireAdmin(); const t = await serverT(); const { id } = await params; const db = adminClient()
+  const { data: l } = await db.from('ja_lectures').select('*').eq('id', id).maybeSingle(); if (!l) notFound()
   const [{ data: topics }, { data: items }] = await Promise.all([
     db.from('ja_topics').select('*').order('sort').order('title'),
     db.from('ja_items').select('*').eq('lecture_id', id).order('sort'),
   ])
-  return (
-    <>
-      <Top />
-      <div className="wrap">
-        <Link href="/admin"><Icon name="back" /> Back</Link>
-        <form action={saveLecture} className="box">
-          <input type="hidden" name="id" value={l.id} />
-          <input name="title" defaultValue={l.title} required />
-          <textarea name="description" rows={2} defaultValue={l.description} />
-          <div className="row">
-            <select name="topic_id" defaultValue={l.topic_id || ''}><option value="">No topic</option>{(topics || []).map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select>
-            <input name="sort" type="number" defaultValue={l.sort} title="Order" style={{ maxWidth: 90 }} />
-            <label style={{ flex: '0 0 auto' }}><input type="checkbox" name="published" defaultChecked={l.published} style={{ width: 'auto' }} /> Published</label>
-            <button className="btn">Save</button>
-          </div>
-        </form>
-
-        <h3>Content</h3>
-        {(items || []).map(it => (
-          <form key={it.id} action={deleteItem} className="row card" style={{ margin: '6px 0', alignItems: 'center' }}>
-            <input type="hidden" name="id" value={it.id} />
-            <span style={{ flex: 4 }}><Icon name={it.kind} /> {it.title}<br /><span className="mute" style={{ fontSize: 12 }}>{it.path ? 'Uploaded PDF' : it.url}</span></span>
-            <button className="btn red">Remove</button>
+  return (<>
+    <div className="crumbs"><Link href="/admin">{t('Manage', 'จัดการ')}</Link><Icon name="chevron" /><span>{l.title}</span></div>
+    <div className="cols2">
+      <div>
+        <div className="panelc"><h2>{t('Lecture details', 'รายละเอียดบทเรียน')}</h2>
+          <form action={saveLecture} className="box" style={{ margin: 0, border: 0, padding: 0 }}>
+            <input type="hidden" name="id" value={l.id} />
+            <input name="title" defaultValue={l.title} required />
+            <textarea name="description" rows={2} defaultValue={l.description} />
+            <div className="row">
+              <select name="topic_id" defaultValue={l.topic_id || ''}><option value="">{t('No topic', 'ไม่มีหมวด')}</option>{(topics || []).map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select>
+              <input name="sort" type="number" defaultValue={l.sort} title={t('Order', 'ลำดับ')} style={{ maxWidth: 90 }} />
+              <label style={{ flex: '0 0 auto' }}><input type="checkbox" name="published" defaultChecked={l.published} style={{ width: 'auto' }} /> {t('Published', 'เผยแพร่')}</label>
+              <button className="btn">{t('Save', 'บันทึก')}</button>
+            </div>
           </form>
-        ))}
-        <form action={addItem} className="box">
-          <input type="hidden" name="lecture_id" value={l.id} />
-          <div className="row">
-            <select name="kind"><option value="slides">Slides (Google Slides, Canva or PDF)</option><option value="video">Video (YouTube link)</option><option value="file">File (Google Drive link)</option></select>
-            <input name="title" placeholder="Title" required />
-          </div>
-          <input name="url" placeholder="Paste link" />
-          <label className="mute" style={{ fontSize: 13 }}>or upload slides as PDF (slides only)<input type="file" name="pdf" accept="application/pdf" /></label>
-          <button className="btn" style={{ justifySelf: 'start' }}>Add</button>
-        </form>
-
-        <form action={deleteLecture} style={{ marginTop: 30 }}><input type="hidden" name="id" value={l.id} /><button className="btn red">Delete this lecture</button></form>
+          <p><Link href={`/lecture/${l.id}`}>{t('View the student page', 'ดูหน้าที่นักศึกษาเห็น')}</Link></p></div>
+        <div className="panelc"><h2>{t('Content', 'เนื้อหา')}</h2>
+          {(items || []).map(it => (
+            <form key={it.id} action={deleteItem} className="row card" style={{ margin: '6px 0', boxShadow: 'none', flexWrap: 'nowrap' }}>
+              <input type="hidden" name="id" value={it.id} />
+              <span style={{ flex: 4 }}><Icon name={it.kind} /> {it.title}<br /><span className="mute" style={{ fontSize: '.75rem', wordBreak: 'break-all' }}>{it.path ? t('Uploaded PDF', 'PDF ที่อัปโหลด') : it.url}</span></span>
+              <button className="btn red sm">{t('Remove', 'ลบ')}</button>
+            </form>))}
+          <form action={addItem} className="box" style={{ margin: '10px 0 0' }}>
+            <input type="hidden" name="lecture_id" value={l.id} />
+            <div className="row">
+              <select name="kind"><option value="slides">{t('Slides (Google Slides, Canva or PDF)', 'สไลด์ (Google Slides, Canva หรือ PDF)')}</option><option value="video">{t('Video (YouTube link)', 'วิดีโอ (ลิงก์ YouTube)')}</option><option value="file">{t('File (Google Drive link)', 'ไฟล์ (ลิงก์ Google Drive)')}</option></select>
+              <input name="title" placeholder={t('Title', 'ชื่อ')} required />
+            </div>
+            <input name="url" placeholder={t('Paste link', 'วางลิงก์')} />
+            <label className="mute" style={{ fontSize: '.85rem' }}>{t('or upload slides as PDF (slides only)', 'หรืออัปโหลดสไลด์เป็น PDF (เฉพาะสไลด์)')}<input type="file" name="pdf" accept="application/pdf" /></label>
+            <button className="btn" style={{ justifySelf: 'start' }}>{t('Add', 'เพิ่ม')}</button>
+          </form>
+        </div>
       </div>
-    </>
-  )
+      <aside><div className="panelc"><h2>{t('Danger zone', 'โซนอันตราย')}</h2>
+        <form action={deleteLecture}><input type="hidden" name="id" value={l.id} /><button className="btn red">{t('Delete this lecture', 'ลบบทเรียนนี้')}</button></form></div></aside>
+    </div></>)
 }

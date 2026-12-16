@@ -1,6 +1,6 @@
-import Top from '@/components/Top'
 import JoinForm from './JoinForm'
+import { serverT } from '@/lib/lang-server'
 export default async function Join({ searchParams }) {
-  const { pin } = await searchParams
-  return (<><Top /><div className="wrap" style={{ maxWidth: 420 }}><h2>Join a live quiz</h2><JoinForm pin={pin || ''} /></div></>)
+  const t = await serverT(); const { pin } = await searchParams
+  return (<div style={{ maxWidth: 440, margin: '0 auto' }}><h2>{t('Join a live quiz', 'เข้าร่วมควิซสด')}</h2><JoinForm pin={pin || ''} /></div>)
 }

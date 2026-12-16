@@ -78,3 +78,7 @@ drop policy if exists "public read sessions" on ja_sessions;
 create policy "public read sessions" on ja_sessions for select to anon, authenticated using (true);
 grant select on ja_sessions to anon, authenticated;
 grant all on ja_quizzes, ja_questions, ja_sessions, ja_players, ja_answers to service_role;
+
+-- ===== Part 3: link a quiz / live game to a lecture (run once; safe to run again) =====
+alter table ja_quizzes add column if not exists lecture_id uuid references ja_lectures(id) on delete set null;
+alter table ja_sessions add column if not exists lecture_id uuid references ja_lectures(id) on delete set null;

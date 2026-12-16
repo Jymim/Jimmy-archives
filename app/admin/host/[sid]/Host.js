@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { hostAct, hostState } from '../../quiz-actions'
 import PlayerIcon from '@/components/PlayerIcons'
+import { useT } from '@/components/Lang'
 const COLORS = ['#0f8b8d', '#f08a24', '#3b6fb6', '#8a5cb0']
 
 export default function Host({ sid, pin, url, qr, base }) {
+  const t = useT()
   const [st, setSt] = useState(null), [left, setLeft] = useState(0), [busy, setBusy] = useState(false)
   useEffect(() => { let on = true; const t = async () => { const r = await hostState(sid); if (on) setSt(r) }; t(); const i = setInterval(t, 2000); return () => { on = false; clearInterval(i) } }, [sid])
   const s = st?.session
@@ -16,28 +18,28 @@ export default function Host({ sid, pin, url, qr, base }) {
     return () => clearInterval(t)
   }, [s?.state, s?.q_index])
   async function act(a) { setBusy(true); await hostAct(sid, a); setSt(await hostState(sid)); setBusy(false) }
-  if (!s) return <div className="wrap"><div className="empty">Loading</div></div>
+  if (!s) return <div className="empty">{t('Loading', 'กำลังโหลด')}</div>
   const board = (st.players || []).slice(0, 8)
   return (
     <div style={{ minHeight: '100vh', background: 'color-mix(in srgb,var(--th) 25%,#0a1114)', color: '#fff', padding: 24 }}>
       <div className="row" style={{ justifyContent: 'space-between', maxWidth: 1100, margin: 'auto' }}>
-        <Link href="/admin" style={{ color: '#fff', flex: '0 0 auto' }}>Exit</Link>
-        <span style={{ flex: '0 0 auto' }}>{st.players.length} players</span>
+        <Link href="/admin" style={{ color: '#fff', flex: '0 0 auto' }}>{t('Exit', 'ออก')}</Link>
+        <span style={{ flex: '0 0 auto' }}>{st.players.length} {t('players', 'ผู้เล่น')}</span>
       </div>
       <div style={{ maxWidth: 1100, margin: 'auto' }}>
         {s.state === 'lobby' && (
           <div style={{ textAlign: 'center' }}>
-            <h1 style={{ fontSize: 28 }}>Join at {url.replace(/\/join.*/, '').replace(/^https?:\/\//, '')}/join</h1>
+            <h1 style={{ fontSize: 28 }}>{t('Join at', 'เข้าที่')} {url.replace(/\/join.*/, '').replace(/^https?:\/\//, '')}/join</h1>
             <div style={{ fontSize: 72, fontWeight: 800, letterSpacing: 8, color: 'var(--th)' }}>{pin}</div>
             <img src={qr} alt="QR code to join" width={300} height={300} style={{ background: '#fff', padding: 8, borderRadius: 12 }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', margin: '20px 0' }}>
               {st.players.map(p => <span key={p.id} className="tag" style={{ background: '#fff', color: '#14161b', fontSize: 16, padding: '6px 12px' }}><PlayerIcon name={p.icon} size={20} />{p.nickname}</span>)}
             </div>
-            <button className="btn" style={{ fontSize: 20, padding: '12px 28px' }} disabled={busy || !st.players.length} onClick={() => act('next')}>Start</button>
+            <button className="btn" style={{ fontSize: 20, padding: '12px 28px' }} disabled={busy || !st.players.length} onClick={() => act('next')}>{t('Start', 'เริ่ม')}</button>
           </div>)}
         {(s.state === 'question' || s.state === 'reveal') && (
           <div>
-            <div className="row" style={{ justifyContent: 'space-between' }}><b>Question {s.q_index + 1} / {s.q_total}</b><b style={{ fontSize: 32, flex: '0 0 auto' }}>{s.state === 'question' ? left : ''}</b></div>
+            <div className="row" style={{ justifyContent: 'space-between' }}><b>{t('Question', 'ข้อ')} {s.q_index + 1} / {s.q_total}</b><b style={{ fontSize: 32, flex: '0 0 auto' }}>{s.state === 'question' ? left : ''}</b></div>
             <h1 style={{ fontSize: 34 }}>{s.current.text}</h1>
             {s.current.image && <img src={`${base}/storage/v1/object/public/ja-quiz/${s.current.image}`} alt="" style={{ maxHeight: 260, borderRadius: 12 }} />}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, margin: '16px 0' }}>
@@ -48,15 +50,15 @@ export default function Host({ sid, pin, url, qr, base }) {
               })}
             </div>
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span>{st.answered} / {st.players.length} answered</span>
-              {s.state === 'question' ? <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('reveal')} disabled={busy}>Show answer</button>
-                : <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('next')} disabled={busy}>{s.q_index + 1 >= s.q_total ? 'Final results' : 'Next question'}</button>}
+              <span>{st.answered} / {st.players.length} {t('answered', 'ตอบแล้ว')}</span>
+              {s.state === 'question' ? <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('reveal')} disabled={busy}>{t('Show answer', 'เฉลย')}</button>
+                : <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('next')} disabled={busy}>{s.q_index + 1 >= s.q_total ? t('Final results', 'ดูผลสุดท้าย') : t('Next question', 'ข้อถัดไป')}</button>}
             </div>
             {s.state === 'reveal' && <Board list={board} />}
           </div>)}
         {s.state === 'ended' && (
-          <div style={{ textAlign: 'center' }}><h1>Final results</h1><Board list={st.players.slice(0, 10)} />
-            <p><a className="btn" href={`/admin/export/${sid}`}>Download Excel</a></p></div>)}
+          <div style={{ textAlign: 'center' }}><h1>{t('Final results', 'ผลสุดท้าย')}</h1><Board list={st.players.slice(0, 10)} />
+            <p><a className="btn" href={`/admin/export/${sid}`}>{t('Download Excel', 'ดาวน์โหลด Excel')}</a></p></div>)}
       </div>
     </div>)
 }

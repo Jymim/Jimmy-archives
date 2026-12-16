@@ -1,17 +1,18 @@
 'use server'
 // Everything students can do in a live quiz. No login: the server checks the PIN, the state and the clock itself.
 import { adminClient } from '@/lib/supabase/admin'
+import { serverT } from '@/lib/lang-server'
 
 export async function joinSession(pin, nickname, icon) {
-  const db = adminClient()
+  const db = adminClient(); const tt = await serverT()
   const name = String(nickname || '').trim().slice(0, 20)
-  if (!name) return { error: 'Please enter a nickname.' }
+  if (!name) return { error: tt('Please enter a nickname.', 'กรุณาใส่ชื่อเล่น') }
   const { data: s } = await db.from('ja_sessions').select('id, state').eq('pin', String(pin).replace(/\D/g, '')).maybeSingle()
-  if (!s || s.state === 'ended') return { error: 'This game was not found or has ended.' }
+  if (!s || s.state === 'ended') return { error: tt('This game was not found or has ended.', 'ไม่พบเกมนี้ หรือเกมจบแล้ว') }
   const { data: dup } = await db.from('ja_players').select('id').eq('session_id', s.id).ilike('nickname', name).maybeSingle()
-  if (dup) return { error: 'That nickname is taken. Please choose another.' }
+  if (dup) return { error: tt('That nickname is taken. Please choose another.', 'ชื่อเล่นนี้มีคนใช้แล้ว กรุณาเลือกชื่ออื่น') }
   const { data: p, error } = await db.from('ja_players').insert({ session_id: s.id, nickname: name, icon: String(icon || 'star').slice(0, 12) }).select('id').single()
-  if (error) return { error: 'Could not join. Please try again.' }
+  if (error) return { error: tt('Could not join. Please try again.', 'เข้าร่วมไม่สำเร็จ กรุณาลองใหม่') }
   return { sessionId: s.id, playerId: p.id }
 }
 

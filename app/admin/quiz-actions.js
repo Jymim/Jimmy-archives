@@ -7,9 +7,10 @@ const s = (fd, k) => String(fd.get(k) ?? '').trim()
 
 export async function addQuiz(fd) {
   await requireAdmin(); if (!s(fd, 'title')) return
-  const { data } = await adminClient().from('ja_quizzes').insert({ title: s(fd, 'title') }).select('id').single()
+  const { data } = await adminClient().from('ja_quizzes').insert({ title: s(fd, 'title'), lecture_id: s(fd, 'lecture_id') || null }).select('id').single()
   redirect('/admin/quiz/' + data.id)
 }
+export async function setQuizLecture(fd) { await requireAdmin(); await adminClient().from('ja_quizzes').update({ lecture_id: s(fd, 'lecture_id') || null }).eq('id', s(fd, 'id')); revalidatePath('/admin/quiz/' + s(fd, 'id')) }
 export async function deleteQuiz(fd) { await requireAdmin(); await adminClient().from('ja_quizzes').delete().eq('id', s(fd, 'id')); revalidatePath('/admin'); redirect('/admin') }
 export async function addQuestion(fd) {
   await requireAdmin()
@@ -37,9 +38,10 @@ export async function startSession(fd) {
   await requireAdmin(); const db = adminClient(); const quiz_id = s(fd, 'quiz_id')
   const { count } = await db.from('ja_questions').select('*', { count: 'exact', head: true }).eq('quiz_id', quiz_id)
   if (!count) return
+  const { data: qz } = await db.from('ja_quizzes').select('lecture_id').eq('id', quiz_id).maybeSingle()
   for (let i = 0; i < 8; i++) {
     const pin = String(Math.floor(100000 + Math.random() * 900000))
-    const { data, error } = await db.from('ja_sessions').insert({ quiz_id, pin, q_total: count }).select('id').single()
+    const { data, error } = await db.from('ja_sessions').insert({ quiz_id, pin, q_total: count, lecture_id: qz?.lecture_id || null }).select('id').single()
     if (!error) redirect('/admin/host/' + data.id)
   }
 }
