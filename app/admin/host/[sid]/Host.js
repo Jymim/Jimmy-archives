@@ -23,7 +23,7 @@ export default function Host({ sid, pin, url, qr, base }) {
   return (
     <div style={{ minHeight: '100vh', background: 'color-mix(in srgb,var(--th) 25%,#0a1114)', color: '#fff', padding: 24 }}>
       <div className="row" style={{ justifyContent: 'space-between', maxWidth: 1100, margin: 'auto' }}>
-        <Link href="/admin" style={{ color: '#fff', flex: '0 0 auto' }}>{t('Exit', 'ออก')}</Link>
+        <Link href="/live" style={{ color: '#fff', flex: '0 0 auto' }}>{t('Exit', 'ออก')}</Link>
         <span style={{ flex: '0 0 auto' }}>{st.players.length} {t('players', 'ผู้เล่น')}</span>
       </div>
       <div style={{ maxWidth: 1100, margin: 'auto' }}>
@@ -50,8 +50,8 @@ export default function Host({ sid, pin, url, qr, base }) {
               })}
             </div>
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span>{st.answered} / {st.players.length} {t('answered', 'ตอบแล้ว')}</span>
-              {s.state === 'question' ? <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('reveal')} disabled={busy}>{t('Show answer', 'เฉลย')}</button>
+              <span>{t('Answered', 'ตอบแล้ว')} <b>{st.answered} / {st.players.length}</b> {t('players', 'คน')}</span>
+              {s.state === 'question' ? <span style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}><button className="btn ghost" onClick={() => act('skip')} disabled={busy}>{t('Skip question', 'ข้ามข้อนี้')}</button><button className="btn" onClick={() => act('reveal')} disabled={busy}>{t('Show answer', 'เฉลย (ปิดรับคำตอบ)')}</button></span>
                 : <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('next')} disabled={busy}>{s.q_index + 1 >= s.q_total ? t('Final results', 'ดูผลสุดท้าย') : t('Next question', 'ข้อถัดไป')}</button>}
             </div>
             {s.state === 'reveal' && <Board list={board} />}

@@ -12,6 +12,35 @@ export async function addQuiz(fd) {
 }
 export async function setQuizLecture(fd) { await requireAdmin(); await adminClient().from('ja_quizzes').update({ lecture_id: s(fd, 'lecture_id') || null }).eq('id', s(fd, 'id')); revalidatePath('/admin/quiz/' + s(fd, 'id')) }
 export async function deleteQuiz(fd) { await requireAdmin(); await adminClient().from('ja_quizzes').delete().eq('id', s(fd, 'id')); revalidatePath('/admin'); redirect('/admin') }
+const mult = fd => { const n = Number(s(fd, 'points_mult')); return [0, 1, 2].includes(n) ? n : 1 }
+export async function setQuizSeconds(fd) {
+  await requireAdmin()
+  const n = Math.min(120, Math.max(5, Number(s(fd, 'default_seconds')) || 20))
+  await adminClient().from('ja_quizzes').update({ default_seconds: n }).eq('id', s(fd, 'id')); revalidatePath('/admin/quiz/' + s(fd, 'id'))
+}
+export async function updateQuestion(fd) {
+  await requireAdmin()
+  const db = adminClient(); const id = s(fd, 'id')
+  const choices = [0, 1, 2, 3].map(i => s(fd, 'c' + i))
+  if (!s(fd, 'text') || choices.some(c => !c)) return
+  const { data: old } = await db.from('ja_questions').select('quiz_id, image_path').eq('id', id).maybeSingle(); if (!old) return
+  let image_path = old.image_path
+  const f = fd.get('image')
+  if (f && f.size > 0 && f.type.startsWith('image/')) {
+    const np = `${old.quiz_id}/${Date.now()}.${(f.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`
+    const { error } = await db.storage.from('ja-quiz').upload(np, f, { contentType: f.type })
+    if (!error) { if (old.image_path) await db.storage.from('ja-quiz').remove([old.image_path]); image_path = np }
+  } else if (fd.get('remove_image') === 'on' && old.image_path) { await db.storage.from('ja-quiz').remove([old.image_path]); image_path = null }
+  await db.from('ja_questions').update({ text: s(fd, 'text'), image_path, choices, correct: Number(s(fd, 'correct')) || 0, seconds: Math.min(120, Math.max(5, Number(s(fd, 'seconds')) || 20)), points_mult: mult(fd) }).eq('id', id)
+  revalidatePath('/admin/quiz/' + old.quiz_id)
+}
+export async function duplicateQuestion(fd) {
+  await requireAdmin(); const db = adminClient()
+  const { data: q } = await db.from('ja_questions').select('*').eq('id', s(fd, 'id')).maybeSingle(); if (!q) return
+  const { count } = await db.from('ja_questions').select('*', { count: 'exact', head: true }).eq('quiz_id', q.quiz_id)
+  await db.from('ja_questions').insert({ quiz_id: q.quiz_id, text: q.text, image_path: null, choices: q.choices, correct: q.correct, seconds: q.seconds, points_mult: q.points_mult, sort: count || 0 })
+  revalidatePath('/admin/quiz/' + q.quiz_id)
+}
 export async function addQuestion(fd) {
   await requireAdmin()
   const db = adminClient(); const quiz_id = s(fd, 'quiz_id')
@@ -23,7 +52,7 @@ export async function addQuestion(fd) {
     const { error } = await db.storage.from('ja-quiz').upload(image_path, f, { contentType: f.type }); if (error) image_path = null
   }
   const { count } = await db.from('ja_questions').select('*', { count: 'exact', head: true }).eq('quiz_id', quiz_id)
-  await db.from('ja_questions').insert({ quiz_id, text: s(fd, 'text'), image_path, choices, correct: Number(s(fd, 'correct')) || 0, seconds: Number(s(fd, 'seconds')) || 20, sort: count || 0 })
+  await db.from('ja_questions').insert({ quiz_id, text: s(fd, 'text'), image_path, choices, correct: Number(s(fd, 'correct')) || 0, seconds: Math.min(120, Math.max(5, Number(s(fd, 'seconds')) || 20)), points_mult: mult(fd), sort: count || 0 })
   revalidatePath('/admin/quiz/' + quiz_id)
 }
 export async function deleteQuestion(fd) {
@@ -46,9 +75,22 @@ export async function startSession(fd) {
   }
 }
 // Host controls: next question, show answer, end game.
-export async function hostAct(sid, act) {
+export async function hostAct(sid, act0) {
+  let act = act0
   await requireAdmin(); const db = adminClient()
   const { data: se } = await db.from('ja_sessions').select('*').eq('id', sid).single()
+  if (act === 'skip') {
+    // Skip the running question: take back any points already given for it, then go straight to the next one.
+    if (se.state !== 'question') return
+    const { data: ans } = await db.from('ja_answers').select('player_id, points').eq('session_id', sid).eq('q_index', se.q_index)
+    for (const a of ans || []) {
+      if (!a.points) continue
+      const { data: p } = await db.from('ja_players').select('score').eq('id', a.player_id).maybeSingle()
+      if (p) await db.from('ja_players').update({ score: Math.max(0, p.score - a.points) }).eq('id', a.player_id)
+    }
+    await db.from('ja_answers').delete().eq('session_id', sid).eq('q_index', se.q_index)
+    act = 'next'
+  }
   if (act === 'next') {
     const i = se.q_index + 1
     const { data: qs } = await db.from('ja_questions').select('*').eq('quiz_id', se.quiz_id).order('sort').order('id').range(i, i)

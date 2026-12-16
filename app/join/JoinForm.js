@@ -5,7 +5,7 @@ import { joinSession } from '../quiz-actions'
 import PlayerIcon, { ICONS } from '@/components/PlayerIcons'
 import { useT } from '@/components/Lang'
 
-export default function JoinForm({ pin: p0 }) {
+export default function JoinForm({ pin: p0, fixedPin = false }) {
   const [pin, setPin] = useState(p0), [nick, setNick] = useState(''), [icon, setIcon] = useState('star'), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const router = useRouter(), t = useT()
   async function go(e) {
@@ -18,7 +18,7 @@ export default function JoinForm({ pin: p0 }) {
   return (
     <form onSubmit={go} className="box">
       {err && <div className="err">{err}</div>}
-      <input value={pin} onChange={e => setPin(e.target.value)} inputMode="numeric" placeholder={t('Game PIN', 'PIN ของเกม')} required />
+      {fixedPin ? <input type="hidden" value={pin} readOnly /> : <input value={pin} onChange={e => setPin(e.target.value)} inputMode="numeric" placeholder={t('Game PIN', 'PIN ของเกม')} required />}
       <input value={nick} onChange={e => setNick(e.target.value)} placeholder={t('Nickname', 'ชื่อเล่น')} maxLength={20} required />
       <div className="mute" style={{ fontSize: 13 }}>{t('Pick your icon', 'เลือกไอคอนของคุณ')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: 8 }}>

@@ -2,20 +2,24 @@ import Link from 'next/link'
 import { requireAdmin } from '@/lib/auth'
 import { adminClient } from '@/lib/supabase/admin'
 import { serverT } from '@/lib/lang-server'
+import VisBadge from '@/components/VisBadge'
+import { visOf } from '@/lib/viewer'
 import { addQuiz } from './quiz-actions'
 import { addTopic, deleteTopic, addLecture, signOut } from './actions'
 export const dynamic = 'force-dynamic'
 
-export default async function Admin() {
-  await requireAdmin(); const t = await serverT(); const db = adminClient()
+export default async function Admin({ searchParams }) {
+  await requireAdmin(); const { v: fv = 'all' } = await searchParams; const t = await serverT(); const db = adminClient()
   const [{ data: topics }, { data: lectures }, { data: quizzes }] = await Promise.all([
     db.from('ja_topics').select('*').order('sort').order('title'),
     db.from('ja_lectures').select('*').order('created_at', { ascending: false }),
     db.from('ja_quizzes').select('*').order('created_at', { ascending: false }),
   ])
   return (<>
-    <div className="ph"><h1>{t('Manage lectures and quizzes', 'จัดการบทเรียนและควิซ')}</h1>
+    <div className="ph"><h1>{t('Manage lectures', 'จัดการ Lecture')}</h1>
       <form action={signOut}><button className="btn ghost">{t('Sign out', 'ออกจากระบบ')}</button></form></div>
+    <div className="totals3">{[['public', t('Public for all', 'Public ทุกคน')], ['years', t('Chosen years', 'เฉพาะชั้นปี')], ['private', 'Private']].map(([k, n]) => <div key={k}><b>{(lectures || []).filter(l => visOf(l) === k).length}</b><span>{n}</span></div>)}</div>
+    <div className="chips" style={{ marginBottom: 10 }}>{[['all', t('All', 'ทั้งหมด')], ['public', 'Public'], ['years', t('Chosen years', 'เฉพาะชั้นปี')], ['private', 'Private']].map(([k, n]) => <Link key={k} href={k === 'all' ? '/admin' : `/admin?v=${k}`} className={'chipf' + (fv === k ? ' on' : '')}>{n}</Link>)}</div>
     <div className="cols2">
       <div>
         <div className="panelc"><h2>{t('New lecture', 'บทเรียนใหม่')}</h2>
@@ -29,9 +33,9 @@ export default async function Admin() {
           </form></div>
         <div className="panelc"><h2>{t('Lectures', 'บทเรียน')}</h2>
           {(lectures || []).length === 0 && <div className="mute">{t('None yet.', 'ยังไม่มี')}</div>}
-          {(lectures || []).map(l => (
+          {(lectures || []).filter(l => fv === 'all' || visOf(l) === fv).map(l => (
             <Link key={l.id} href={`/admin/lecture/${l.id}`} className="card" style={{ marginBottom: 8, boxShadow: 'none' }}>
-              <div className="row"><b style={{ flex: 3 }}>{l.title}</b><span className={'pill' + (l.published ? ' on' : '')} style={{ flex: '0 0 auto' }}>{l.published ? t('Published', 'เผยแพร่แล้ว') : t('Draft', 'ฉบับร่าง')}</span></div>
+              <div className="row"><b style={{ flex: 3 }}>{l.title}</b><span style={{ flex: '0 0 auto' }}><VisBadge l={l} t={t} /></span></div>
             </Link>))}
         </div>
       </div>

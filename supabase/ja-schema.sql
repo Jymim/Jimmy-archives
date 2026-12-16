@@ -82,3 +82,18 @@ grant all on ja_quizzes, ja_questions, ja_sessions, ja_players, ja_answers to se
 -- ===== Part 3: link a quiz / live game to a lecture (run once; safe to run again) =====
 alter table ja_quizzes add column if not exists lecture_id uuid references ja_lectures(id) on delete set null;
 alter table ja_sessions add column if not exists lecture_id uuid references ja_lectures(id) on delete set null;
+
+-- ===== Part 4: who can open a lecture, quiz extras (run once; safe to run again) =====
+-- visibility: private = admin only, public = everyone (no login), years = signed-in students of the chosen years (year comes from the Logbook profile)
+alter table ja_lectures add column if not exists visibility text not null default 'private' check (visibility in ('private', 'public', 'years'));
+alter table ja_lectures add column if not exists years int[] not null default '{}';
+update ja_lectures set visibility = 'public' where published and visibility = 'private' and cardinality(years) = 0;
+-- Only fully public lectures are readable straight from the browser; the app reads the others on the server after checking who is asking.
+drop policy if exists "public read lectures" on ja_lectures;
+create policy "public read lectures" on ja_lectures for select to anon, authenticated using (visibility = 'public');
+drop policy if exists "public read items" on ja_items;
+create policy "public read items" on ja_items for select to anon, authenticated
+  using (exists (select 1 from ja_lectures l where l.id = lecture_id and l.visibility = 'public'));
+-- quiz extras: default seconds per question, and a points multiplier per question (0 = not scored, 1 = normal, 2 = double)
+alter table ja_quizzes add column if not exists default_seconds int not null default 20 check (default_seconds between 5 and 120);
+alter table ja_questions add column if not exists points_mult int not null default 1 check (points_mult in (0, 1, 2));

@@ -7,13 +7,21 @@ import Icon from './Icon'
 import { SeasonBg, SeasonIll } from './Season'
 import { useT } from './Lang'
 import { apply, useSettings, currentSeason } from '@/lib/settings'
+import { SEASON } from '@/lib/season'
 
 const HIDE = ['/admin/host', '/present', '/play']
 export default function Shell({ children }) {
   const path = usePathname(), router = useRouter(), s = useSettings(), t = useT()
-  const [season, setSeason] = useState(null), [me, setMe] = useState(null), [q, setQ] = useState('')
-  useEffect(() => { apply(s); setSeason(s.seasonal ? currentSeason() : null) }, [s])
+  const [season, setSeason] = useState(null), [me, setMe] = useState(null), [q, setQ] = useState(''), [open, setOpen] = useState(false)
+  useEffect(() => {
+    apply(s)
+    const id = s.seasonal ? currentSeason() : null
+    setSeason(id)
+    // With the festival theme on (and no colour picked by hand) the main colour follows the festival.
+    if (id && !s.accent && SEASON[id]) document.documentElement.style.setProperty('--th', SEASON[id].acc)
+  }, [s])
   useEffect(() => { document.documentElement.classList.toggle('season', !!season) }, [season])
+  useEffect(() => { setOpen(false) }, [path])
   useEffect(() => {
     const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
     sb.auth.getUser().then(async ({ data: { user } }) => {
@@ -24,41 +32,38 @@ export default function Shell({ children }) {
   }, [path])
   if (HIDE.some(h => path.startsWith(h))) return <>{children}</>
 
+  const admin = me?.role === 'admin'
   const ROLE = { student: t('Student', 'นักศึกษา'), supervisor: t('Instructor', 'อาจารย์'), nurse: t('Nurse', 'พยาบาล'), viewer: t('Coordinator', 'ผู้ประสานงาน'), admin: 'Admin' }
   const NAV = [
-    ['/', t('Lectures', 'บทเรียน'), 'book', p => p === '/' || p.startsWith('/lecture')],
-    ['/videos', t('Videos', 'วิดีโอ'), 'video', p => p.startsWith('/videos')],
-    ['/join', t('Live quiz', 'ควิซสด'), 'quiz', p => p.startsWith('/join')],
-    ['/settings', t('Settings', 'ตั้งค่า'), 'gear', p => p.startsWith('/settings')],
+    ['/', 'Home', 'home', p => p === '/' || (p.startsWith('/admin') && !p.startsWith('/admin/host'))],
+    ['/lectures', 'Lecture materials', 'book', p => p.startsWith('/lectures') || p.startsWith('/lecture/')],
+    ['/live', admin ? 'Live presenter and quiz' : 'Live quiz', 'cast', p => p.startsWith('/live') || p.startsWith('/join')],
+    ['/videos', 'Video repository', 'video', p => p.startsWith('/videos')],
   ]
-  const search = e => { e.preventDefault(); router.push(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/') }
+  const search = e => { e.preventDefault(); router.push(q.trim() ? `/lectures?q=${encodeURIComponent(q.trim())}` : '/lectures') }
   return (
     <div className="shell">
       <SeasonBg id={season} />
       <header className="tb">
+        <button className="iconb menub" aria-label={t('Menu', 'เมนู')} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="menu" /></button>
         <Link href="/" className="brand"><img src="/logo-mark.png" alt="" className="bmark" /><span className="bt"><b>Jimmy Archives</b><small>{t('Pursuing surgical & educational excellence', 'มุ่งสู่ความเป็นเลิศทางศัลยกรรมและการศึกษา')}</small></span><SeasonIll id={season} /></Link>
         <form className="sbox" onSubmit={search} role="search"><Icon name="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder={t('Search lectures, slides, videos', 'ค้นหาบทเรียน สไลด์ วิดีโอ')} aria-label={t('Search', 'ค้นหา')} /></form>
-        <Link href="/join" className="btn ghost hide-m"><Icon name="quiz" />{t('Join quiz', 'เข้าร่วมควิซ')}</Link>
-        <Link href="/settings" className="uchip">
-          <span className="av">{(me?.name || '?').trim().slice(0, 1).toUpperCase()}</span>
-          <span className="un hide-m">{me ? <><b>{me.name}</b><small>{ROLE[me.role] || ''}</small></> : <b>{t('Sign in', 'เข้าสู่ระบบ')}</b>}</span>
-        </Link>
+        <div className="tbr">
+          {me ? <span className="uchip"><span className="av">{(me.name || '?').trim().slice(0, 1).toUpperCase()}</span>
+            <span className="un hide-m"><b>{me.name}</b><small>{ROLE[me.role] || ''}</small></span></span>
+            : <Link href="/login" className="btn ghost sm">{t('Sign in', 'เข้าสู่ระบบ')}</Link>}
+          <Link href="/settings" className={'iconb' + (path.startsWith('/settings') ? ' on' : '')} aria-label={t('Settings', 'ตั้งค่า')}><Icon name="gear" /></Link>
+        </div>
       </header>
+      {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <div className="body">
-        <aside className="side">
+        <aside className={'side' + (open ? ' open' : '')}>
           <nav>
             {NAV.map(([k, l, i, on]) => <Link key={k} href={k} className={on(path) ? 'on' : ''}><Icon name={i} />{l}</Link>)}
-            {me?.role === 'admin' && (<>
-              <div className="sgl">{t('Manage', 'จัดการ')}</div>
-              <Link href="/admin" className={path.startsWith('/admin') ? 'on' : ''}><Icon name="edit" />{t('Lectures & quizzes', 'บทเรียนและควิซ')}</Link>
-            </>)}
           </nav>
         </aside>
         <main className="main">{children}</main>
       </div>
-      <nav className="tabs">
-        {NAV.map(([k, l, i, on]) => <Link key={k} href={k} className={on(path) ? 'on' : ''}><span className="tc"><Icon name={i} />{l}</span></Link>)}
-      </nav>
     </div>
   )
 }

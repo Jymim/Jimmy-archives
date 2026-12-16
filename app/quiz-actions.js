@@ -25,9 +25,10 @@ export async function submitAnswer(sessionId, playerId, qIndex, choice) {
   if (ms > secs * 1000 + 1500) return { late: true }
   const { data: p } = await db.from('ja_players').select('id, score').eq('id', playerId).eq('session_id', sessionId).maybeSingle()
   if (!p) return { error: 'Player not found.' }
-  const { data: qs } = await db.from('ja_questions').select('correct').eq('quiz_id', s.quiz_id).order('sort').order('id').range(qIndex, qIndex)
+  const { data: qs } = await db.from('ja_questions').select('correct, points_mult').eq('quiz_id', s.quiz_id).order('sort').order('id').range(qIndex, qIndex)
   const correct = qs?.[0]?.correct
-  const points = choice === correct ? Math.round(1000 * (1 - Math.min(1, ms / (secs * 1000)) / 2)) : 0
+  const m = qs?.[0]?.points_mult ?? 1 // 0 = not scored, 2 = double
+  const points = choice === correct ? Math.round(1000 * (1 - Math.min(1, ms / (secs * 1000)) / 2)) * m : 0
   const { error } = await db.from('ja_answers').insert({ player_id: playerId, session_id: sessionId, q_index: qIndex, choice, ms: Math.min(ms, secs * 1000), points })
   if (error) return { done: true } // already answered
   if (points) await db.from('ja_players').update({ score: p.score + points }).eq('id', playerId)

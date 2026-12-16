@@ -1,56 +1,35 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import Icon from '@/components/Icon'
-import { createClient } from '@/lib/supabase/server'
+import Cat from '@/components/Cats'
+import { getViewer } from '@/lib/viewer'
 import { serverT } from '@/lib/lang-server'
 export const dynamic = 'force-dynamic'
 
-export default async function Home({ searchParams }) {
+// Home: the admin goes straight to the manage page; everyone else sees how to learn on their own.
+export default async function Home() {
+  const v = await getViewer()
+  if (v.admin) redirect('/admin')
   const t = await serverT()
-  const { q = '', topic = '' } = await searchParams
-  const supabase = await createClient()
-  const [{ data: topics }, { data: lectures }, { data: items }] = await Promise.all([
-    supabase.from('ja_topics').select('*').order('sort').order('title'),
-    supabase.from('ja_lectures').select('*').order('sort').order('title'),
-    supabase.from('ja_items').select('lecture_id, kind, title'),
-  ])
-  const counts = {}, titles = {}
-  ;(items || []).forEach(i => { (counts[i.lecture_id] ||= {})[i.kind] = (counts[i.lecture_id][i.kind] || 0) + 1; titles[i.lecture_id] = (titles[i.lecture_id] || '') + ' ' + i.title })
-  const needle = q.trim().toLowerCase()
-  const match = l => !needle || (l.title + ' ' + l.description + ' ' + (titles[l.id] || '')).toLowerCase().includes(needle)
-  const tname = Object.fromEntries((topics || []).map(x => [x.id, x.title]))
-  const groups = [...(topics || []), { id: null, title: t('Other', 'อื่นๆ') }]
-    .filter(g => !topic || (topic === 'none' ? g.id === null : g.id === topic))
-    .map(g => ({ ...g, list: (lectures || []).filter(l => (l.topic_id || null) === g.id && match(l)) }))
-    .filter(g => g.list.length)
-  const link = v => (v ? `/?topic=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}` : q ? `/?q=${encodeURIComponent(q)}` : '/')
-  return (
-    <>
-      <div className="hero">
-        <img src="/logo-full.png" alt="Jimmy Archives" />
-        <p><b>{t('Lectures for medical students', 'บทเรียนสำหรับนักศึกษาแพทย์')}</b><br /><span className="mute">{t('Slides, videos and files from the Department of Surgery, Lamphun Hospital. No sign-in needed.', 'สไลด์ วิดีโอ และเอกสารจากกลุ่มงานศัลยกรรม โรงพยาบาลลำพูน ไม่ต้องเข้าสู่ระบบ')}</span></p>
-      </div>
-      <div className="ph"><h1>{t('Lectures', 'บทเรียน')}{needle ? <span className="mute" style={{ fontSize: '1rem', fontWeight: 500 }}> · “{q}”</span> : null}</h1></div>
-      {(topics || []).length > 0 && (
-        <div className="chips">
-          <Link href={link('')} className={'chipf' + (!topic ? ' on' : '')}>{t('All', 'ทั้งหมด')}</Link>
-          {(topics || []).map(x => <Link key={x.id} href={link(x.id)} className={'chipf' + (topic === x.id ? ' on' : '')}>{x.title}</Link>)}
-        </div>)}
-      {groups.length === 0 && <div className="empty">{needle ? t('No lectures match your search.', 'ไม่พบบทเรียนที่ค้นหา') : t('No lectures published yet.', 'ยังไม่มีบทเรียนที่เผยแพร่')}</div>}
-      {groups.map(g => (
-        <section key={g.id || 'other'}>
-          <div className="topic">{g.title}</div>
-          <div className="grid">
-            {g.list.map(l => (
-              <Link key={l.id} href={`/lecture/${l.id}`} className="card">
-                <h3>{l.title}</h3>{l.description && <p>{l.description}</p>}
-                <div className="tags">
-                  {['slides', 'video', 'file'].filter(k => counts[l.id]?.[k]).map(k => <span className="tag" key={k}><Icon name={k} />{counts[l.id][k]}</span>)}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      ))}
-    </>
-  )
+  const steps = [
+    ['grey', t('Pick a lecture', 'เลือก lecture ที่สนใจ'), t('Lecture materials lists everything open to you.', 'เมนู Lecture materials รวมเรื่องที่เปิดให้คุณอ่านได้')],
+    ['calico', t('Read the slides and files', 'อ่านสไลด์และไฟล์ประกอบ'), t('Open them right here on the web. No download needed.', 'เปิดดูบนเว็บได้เลย ไม่ต้องโหลดไฟล์')],
+    ['orange', t('Watch the videos', 'ดูวิดีโอเสริม'), t('Operation and explanation clips are in Video repository.', 'รวมคลิปผ่าตัดและอธิบายไว้ใน Video repository')],
+    ['grey', t('Test yourself', 'ทำ quiz ทดสอบตัวเอง'), t('Open Live quiz in class, or scan the QR code on the teacher screen.', 'เข้า Live quiz ในห้องเรียน หรือสแกน QR จากหน้าจออาจารย์')],
+  ]
+  return (<>
+    <div className="hero">
+      <img src="/logo-full.png" alt="Jimmy Archives" />
+      <p><b>{t('Surgery learning hub', 'เรียนศัลยศาสตร์ด้วยตัวเอง')}</b><br /><span className="mute">{t('Slides, videos and files from the Department of Surgery, Lamphun Hospital.', 'สไลด์ วิดีโอ และเอกสารจากกลุ่มงานศัลยกรรม โรงพยาบาลลำพูน')}</span></p>
+      <div className="row" style={{ flex: '0 0 auto' }}><Link className="btn" href="/lectures"><Icon name="book" />{t('Start learning', 'เริ่มเรียน')}</Link><Link className="btn ghost" href="/live"><Icon name="cast" />Live quiz</Link></div>
+    </div>
+    <h3 style={{ margin: '4px 4px 8px' }}>{t('How to learn on your own', 'วิธีเรียนรู้ด้วยตัวเอง')}</h3>
+    <div className="steps">
+      {steps.map((s, i) => (
+        <div className="card step" key={i}><Cat kind={s[0]} size={64} /><div className="bub"><b><span className="n">{i + 1}</span>{s[1]}</b><span>{s[2]}</span></div></div>))}
+    </div>
+    {v.user
+      ? <div className="okmsg">{t('Signed in: lectures opened for your year show up in Lecture materials too.', 'เข้าสู่ระบบแล้ว: บทเรียนที่เปิดให้ชั้นปีของคุณจะแสดงใน Lecture materials ด้วย')}</div>
+      : <div className="panelc"><h3 style={{ margin: '0 0 4px' }}>{t('Have a Logbook account?', 'มีบัญชี Logbook อยู่แล้ว?')}</h3><p className="mute" style={{ margin: '0 0 10px' }}>{t('Sign in to see lectures opened only for your year.', 'เข้าสู่ระบบเพื่อดู lecture ที่เปิดเฉพาะชั้นปีของคุณ')}</p><Link href="/login" className="btn">{t('Sign in', 'เข้าสู่ระบบ')}</Link></div>}
+  </>)
 }

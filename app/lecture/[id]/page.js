@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation'
 import Icon from '@/components/Icon'
 import VideoCard from '@/components/VideoCard'
 import LivePanel from './LivePanel'
-import { createClient } from '@/lib/supabase/server'
+import VisBadge from '@/components/VisBadge'
 import { adminClient } from '@/lib/supabase/admin'
-import { isAdmin } from '@/lib/auth'
+import { getViewer, canView } from '@/lib/viewer'
 import { embedUrl } from '@/lib/media'
 import { serverT } from '@/lib/lang-server'
 export const dynamic = 'force-dynamic'
@@ -13,24 +13,29 @@ export const dynamic = 'force-dynamic'
 export default async function Lecture({ params }) {
   const t = await serverT()
   const { id } = await params
-  const supabase = await createClient()
-  const { data: lec } = await supabase.from('ja_lectures').select('*').eq('id', id).maybeSingle()
+  const db = adminClient(), v = await getViewer(), admin = v.admin
+  const { data: lec } = await db.from('ja_lectures').select('*').eq('id', id).maybeSingle()
   if (!lec) notFound()
+  if (!canView(lec, v)) return (
+    <div className="panelc" style={{ maxWidth: 520, margin: '20px auto', textAlign: 'center' }}>
+      <h2 style={{ justifyContent: 'center' }}><Icon name="lock" />{t('This lecture is not open to you', 'บทเรียนนี้ยังไม่เปิดให้คุณ')}</h2>
+      <p className="mute">{v.user ? t('It is open only to certain years.', 'เปิดเฉพาะบางชั้นปี') : t('Sign in with your Logbook account if it is open to your year.', 'เข้าสู่ระบบด้วยบัญชี Logbook หากบทเรียนนี้เปิดให้ชั้นปีของคุณ')}</p>
+      {!v.user && <Link className="btn" href="/login">{t('Sign in', 'เข้าสู่ระบบ')}</Link>} <Link className="btn ghost" href="/lectures">{t('Back to lectures', 'กลับไปหน้าบทเรียน')}</Link>
+    </div>)
   const [{ data: items }, { data: topic }] = await Promise.all([
-    supabase.from('ja_items').select('*').eq('lecture_id', id).order('sort').order('title'),
-    lec.topic_id ? supabase.from('ja_topics').select('title').eq('id', lec.topic_id).maybeSingle() : { data: null },
+    db.from('ja_items').select('*').eq('lecture_id', id).order('sort').order('title'),
+    lec.topic_id ? db.from('ja_topics').select('title').eq('id', lec.topic_id).maybeSingle() : { data: null },
   ])
-  const admin = await isAdmin()
-  const quizzes = admin ? (await adminClient().from('ja_quizzes').select('id, title').eq('lecture_id', id)).data || [] : []
+  const quizzes = admin ? (await db.from('ja_quizzes').select('id, title').eq('lecture_id', id)).data || [] : []
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL
   const slides = (items || []).filter(i => i.kind === 'slides'), videos = (items || []).filter(i => i.kind === 'video'), files = (items || []).filter(i => i.kind === 'file')
   return (
     <>
-      <div className="crumbs"><Link href="/">{t('Lectures', 'บทเรียน')}</Link>{topic?.title && <><Icon name="chevron" /><Link href={`/?topic=${lec.topic_id}`}>{topic.title}</Link></>}<Icon name="chevron" /><span>{lec.title}</span></div>
+      <div className="crumbs"><Link href="/lectures">Lecture materials</Link>{topic?.title && <><Icon name="chevron" /><Link href={`/lectures?topic=${lec.topic_id}`}>{topic.title}</Link></>}<Icon name="chevron" /><span>{lec.title}</span></div>
       <div className="ph">
         <div style={{ flex: '1 1 300px' }}><h1 style={{ margin: 0 }}>{lec.title}</h1>
           {lec.description && <p className="mute" style={{ margin: '6px 0 0' }}>{lec.description}</p>}
-          <div className="tags"><span className="badge"><Icon name="globe" />{t('Public access', 'เปิดให้ทุกคน')}</span></div></div>
+          <div className="tags"><VisBadge l={lec} t={t} /></div></div>
         <div className="acts">
           {slides[0] && <Link className="btn" href={`/present/${slides[0].id}`}><Icon name="slides" />{t('Present full screen', 'นำเสนอเต็มจอ')}</Link>}
           {admin && <Link className="btn ghost" href={`/admin/lecture/${id}`}><Icon name="edit" />{t('Edit', 'แก้ไข')}</Link>}
