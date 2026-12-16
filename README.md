@@ -1,8 +1,64 @@
 # Jimmy Archives
-Surgery learning hub (public lecture page for students + admin content manager). Next.js on Vercel, using the same Supabase project as the Surgical Logbook.
 
-1. Supabase > SQL Editor: run `supabase/ja-schema.sql` (adds only ja_ tables and the `ja-slides` bucket). It is safe to run again; **after updating the app, run it again to pick up Part 4** (lecture visibility Private / Public / chosen years, quiz time and points).
-2. Vercel > Environment Variables: copy the three values from the Logbook project (see `.env.example`).
-3. Admin sign-in uses the Logbook admin account (/login).
+คลัง lecture และวิดีโอของอาจารย์ พร้อม Live quiz แบบ Kahoot
+Next.js บน Vercel + Firebase (Firestore, Authentication) + Google Drive (เก็บไฟล์)
 
-4. "Chosen years" lectures use `profiles.year` from the Logbook (4, 5, 6, or 7 = Intern).
+- ผู้เยี่ยมชมไม่ต้อง log in: อ่านไฟล์ Public, ดูวิดีโอ Public, เล่น Live quiz (ตั้งชื่อเล่น + ถ่ายรูปสด)
+- Admin = บัญชี Google แรกที่กดเข้าสู่ระบบในแอป (ถูกบันทึกไว้ที่ `config/owner` แล้วเปลี่ยนเป็นคนอื่นไม่ได้จากในแอป)
+- ไฟล์อยู่ใน Google Drive ของอาจารย์ที่ `Jimmy-archives/public` (ทุกคนที่มีลิงก์ดูได้) และ `Jimmy-archives/private`
+- แอปใช้สิทธิ์ `drive.file`: เห็นเฉพาะไฟล์ที่แอปสร้างเอง ไม่เห็นไฟล์อื่นใน Drive
+
+## ตั้งค่าครั้งแรก
+
+### 1. Firebase project ใหม่
+1. https://console.firebase.google.com > Add project > ตั้งชื่อ เช่น `jimmy-archives` (แพ็กเกจ Spark ฟรี ไม่ต้องผูกบัตร)
+2. Project settings > General > Your apps > ปุ่ม `</>` (Web) > ตั้งชื่อ > คัดลอกค่า config 6 ตัว
+3. Build > Authentication > Get started > Sign-in method: เปิด **Google** และ **Anonymous** (Anonymous ใช้ให้มือถือผู้เล่นส่งคำตอบได้โดยไม่ต้องมีบัญชี)
+4. Build > Firestore Database > Create database > เลือก production mode, location `asia-southeast1` (Singapore)
+5. Firestore > Rules > ลบของเดิม วางทั้งไฟล์ `firestore.rules` > Publish
+
+### 2. Google Drive (Google Cloud โปรเจกต์เดียวกับ Firebase)
+1. https://console.cloud.google.com เลือกโปรเจกต์ `jimmy-archives`
+2. APIs & Services > Library > เปิด **Google Drive API**
+3. OAuth consent screen: User type External, ใส่ชื่อแอปและอีเมล, Scopes เพิ่ม `.../auth/drive.file`, แล้วกด **Publish app** (In production) เพื่อไม่ให้การเชื่อมหมดอายุทุก 7 วัน
+4. Credentials > OAuth 2.0 Client IDs > `Web client (auto created by Google Service)` > คัดลอก **Client ID** และ **Client secret** (ถ้าไม่เห็น secret กด Add secret แล้วคัดลอกทันที)
+
+### 3. Vercel
+1. โปรเจกต์ Jimmy Archives > Settings > Environment Variables: **ลบตัวแปร Supabase เดิม** แล้วใส่ 8 ตัวนี้
+
+| ชื่อ | ค่า |
+|---|---|
+| NEXT_PUBLIC_FIREBASE_API_KEY | apiKey จากข้อ 1.2 |
+| NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN | authDomain |
+| NEXT_PUBLIC_FIREBASE_PROJECT_ID | projectId |
+| NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET | storageBucket (ไม่ได้ใช้ แต่ใส่ไว้ได้) |
+| NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID | messagingSenderId |
+| NEXT_PUBLIC_FIREBASE_APP_ID | appId |
+| NEXT_PUBLIC_GOOGLE_CLIENT_ID | Client ID จากข้อ 2.4 |
+| GOOGLE_CLIENT_SECRET | Client secret จากข้อ 2.4 |
+
+2. Deployments > Redeploy แล้วจดโดเมน เช่น `jimmy-archives.vercel.app`
+
+### 4. ใส่โดเมนให้ Google รู้จัก
+1. Firebase > Authentication > Settings > Authorized domains > Add domain: โดเมน Vercel
+2. Google Cloud > Credentials > Web client > Authorized JavaScript origins > เพิ่ม `https://<โดเมน>` (ไม่ต้องเพิ่ม redirect URI)
+
+### 5. เข้าใช้ครั้งแรก
+1. เปิดแอป > ตั้งค่า > **เข้าสู่ระบบด้วย Google** ด้วยบัญชีของอาจารย์ **ก่อนแชร์ลิงก์ให้คนอื่น** (บัญชีแรกจะเป็น admin)
+2. ตั้งค่า > **เชื่อม Drive** (ครั้งเดียว) แอปจะสร้างโฟลเดอร์ `Jimmy-archives/public` และ `/private` ให้เอง
+
+## การใช้งาน
+- **คลังไฟล์**: อัปโหลด (ส่งตรงเข้า Drive ทีละ 8 MB), เพิ่มลิงก์ Google Slides / Canva / Docs, สร้างโฟลเดอร์, เปลี่ยนชื่อ, ย้าย (ย้ายข้าม public / private ได้ สิทธิ์ใน Drive เปลี่ยนตามโฟลเดอร์), ลบ (ไฟล์ไปถังขยะ Drive กู้คืนได้ 30 วัน)
+- **Live lecture และ quiz**: เลือก PDF / Google Slides / Canva > นำเสนอเต็มจอ (laser, ลูกศรซ้ายขวา, ปุ่ม L เปิดปิด laser, จับเวลา) > "เก็บไว้ใช้ offline" เก็บ PDF ไว้ในเบราว์เซอร์เครื่องนั้น
+  - quiz ของ lecture อยู่ใต้สไลด์ กด "เปิดใช้งาน" > QR + PIN > เปิดจอโปรเจกเตอร์ > เริ่ม quiz
+  - **ระหว่างเล่นต้องเปิดหน้า Live ค้างไว้** (เครื่องอาจารย์เป็นตัวนับเวลาและคิดคะแนน)
+  - เลื่อนข้อแบบกดเองหรืออัตโนมัติ (5 วินาที) เปลี่ยนได้ระหว่างเล่น, ข้ามข้อได้, อันดับขึ้นบนจอทุก N ข้อตามที่ตั้งใน quiz
+  - จบเกม: Export Excel แล้วกด "จบเกมและลบรูปผู้เล่น"
+- **คะแนน**: ตามความเร็ว 500–1000 ต่อข้อ (ตอบทันทีได้ 1000 ตอบตอนหมดเวลาได้ 500) หรือคงที่ข้อละ 1000
+- PowerPoint (.pptx) เก็บได้และเปิดดูแบบ Drive preview แต่ถ้าจะนำเสนอพร้อม laser ให้อัปโหลดเป็น PDF
+
+## โควตาฟรีของ Firestore (Spark)
+อ่าน 50,000 / เขียน 20,000 ครั้งต่อวัน เกม 200 คน 10 ข้อ ใช้ประมาณ อ่าน 10,000 / เขียน 5,000 ครั้ง
+
+## ล้างของเดิม (ไม่บังคับ)
+ตาราง `ja_*` และ bucket `ja-slides` ใน Supabase ของ Logbook ไม่ได้ใช้แล้ว ลบได้เมื่อแน่ใจ (แอปนี้ไม่แตะ Logbook อีก)

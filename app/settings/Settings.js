@@ -1,7 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
-import { createBrowserClient } from '@supabase/ssr'
+import Icon from '@/components/Icon'
+import { useMe, adminSignIn, adminSignOut } from '@/lib/me'
+import { useDrive, linkDrive, unlinkDrive, getToken, ensureRoots } from '@/lib/drive'
+import { offlineList, clearOffline } from '@/lib/pdf'
 import { useRouter } from 'next/navigation'
 import { useT, useLang } from '@/components/Lang'
 import { useSettings, setSettings, liveAccent, currentSeason } from '@/lib/settings'
@@ -46,59 +48,29 @@ function ThemeColour({ value, onChange }) {
 }
 
 function Account() {
-  const t = useT()
-  const [sb] = useState(() => createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY))
-  const [user, setUser] = useState(undefined), [profile, setProfile] = useState(null)
-  const [f, setF] = useState({ email: '', pw: '' }), [pw, setPw] = useState({ cur: '', n1: '', n2: '' }), [msg, setMsg] = useState(null), [busy, setBusy] = useState(false)
-  async function load() {
-    const { data: { user } } = await sb.auth.getUser(); setUser(user || null)
-    if (user) { const { data } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle(); setProfile(data) } else setProfile(null)
-  }
-  useEffect(() => { load() }, [])
-  const say = (t, ok) => setMsg({ t, ok })
-  async function signIn(e) {
-    e.preventDefault(); setBusy(true); setMsg(null)
-    const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.pw })
-    if (error) say(t('Wrong email or password.', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง')); else { setF({ email: '', pw: '' }); await load() }
-    setBusy(false)
-  }
-  async function signOut() { setBusy(true); try { await sb.auth.signOut(); setMsg(null); await load() } finally { setBusy(false) } }
-  async function changePw() {
-    setMsg(null)
-    if (pw.n1.length < 8) return say(t('New password must be at least 8 characters.', 'รหัสใหม่ต้องมีอย่างน้อย 8 ตัวอักษร'))
-    if (pw.n1 !== pw.n2) return say(t("New passwords don't match.", 'รหัสใหม่ทั้งสองช่องไม่ตรงกัน'))
-    setBusy(true)
-    const re = await sb.auth.signInWithPassword({ email: user.email, password: pw.cur })
-    if (re.error) { setBusy(false); return say(t('Current password is incorrect.', 'รหัสปัจจุบันไม่ถูกต้อง')) }
-    const { error } = await sb.auth.updateUser({ password: pw.n1 })
-    setBusy(false)
-    if (error) say(error.message); else { setPw({ cur: '', n1: '', n2: '' }); say(t('Password changed.', 'เปลี่ยนรหัสผ่านแล้ว'), true) }
-  }
-  const ROLE = { student: t('Student', 'นักศึกษา'), supervisor: t('Instructor', 'อาจารย์'), nurse: t('Nurse', 'พยาบาล'), viewer: t('Coordinator', 'ผู้ประสานงาน'), admin: 'Admin' }
+  const t = useT(), me = useMe(), drive = useDrive()
+  const [busy, setBusy] = useState(''), [msg, setMsg] = useState(null), [off, setOff] = useState(null)
+  useEffect(() => { offlineList().then(setOff) }, [])
+  const run = async (k, fn, ok) => { setBusy(k); setMsg(null); try { await fn(); if (ok) setMsg({ t: ok, ok: true }) } catch (e) { if (e?.code !== 'auth/popup-closed-by-user') setMsg({ t: e.message }) } finally { setBusy('') } }
   return (<>
-    <div className="sgh"><span>{t('Account', 'บัญชี')}</span><small>{t('Same account as the Surgical Logbook', 'บัญชีเดียวกับ Surgical Logbook')}</small></div>
+    <div className="sgh"><span>{t('Admin', 'ผู้ดูแล')}</span><small>{t('Visitors do not need an account', 'ผู้เยี่ยมชมไม่ต้องมีบัญชี')}</small></div>
+    {me.note === 'not_owner' && <div className="err">{t('This Google account is not the admin of Jimmy Archives.', 'บัญชี Google นี้ไม่ใช่ admin ของ Jimmy Archives')}</div>}
     {msg && <div className={msg.ok ? 'okmsg' : 'err'}>{msg.t}</div>}
-    {user === undefined ? <div className="scard"><div className="srow mute">{t('Loading', 'กำลังโหลด')}</div></div>
-      : user === null ? (
-        <form className="scard" onSubmit={signIn}>
-          <div className="sfield"><label htmlFor="se">{t('Email', 'อีเมล')}</label><input id="se" type="email" autoComplete="username" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} /></div>
-          <div className="sfield"><label htmlFor="sp">{t('Password', 'รหัสผ่าน')}</label><input id="sp" type="password" autoComplete="current-password" required value={f.pw} onChange={e => setF({ ...f, pw: e.target.value })} /></div>
-          <div className="sact"><button className="btn" disabled={busy}>{busy && <Spin />}{t('Sign in', 'เข้าสู่ระบบ')}</button><span className="mute" style={{ alignSelf: 'center' }}>{t('Not needed to read lectures or join a quiz.', 'ไม่ต้องเข้าสู่ระบบก็ดูบทเรียนและเล่นควิซได้')}</span></div>
-        </form>)
-      : (<>
-        <div className="scard">
-          <div className="srow"><span className="grow">{profile?.full_name || user.email}<small>{user.email}</small></span><span className="sval">{ROLE[profile?.role] || ''}</span></div>
-          {profile?.role === 'admin' && <Link href="/admin" className="srow"><span className="grow">{t('Manage lectures and quizzes', 'จัดการบทเรียนและควิซ')}</span><svg className="schev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg></Link>}
-        </div>
-        <div className="sgh"><span>{t('Change password', 'เปลี่ยนรหัสผ่าน')}</span></div>
-        <div className="scard">
-          <div className="sfield"><label htmlFor="pc">{t('Current password', 'รหัสปัจจุบัน')}</label><input id="pc" type="password" autoComplete="current-password" value={pw.cur} onChange={e => setPw({ ...pw, cur: e.target.value })} /></div>
-          <div className="sfield"><label htmlFor="p1">{t('New password', 'รหัสใหม่')}</label><input id="p1" type="password" autoComplete="new-password" placeholder={t('At least 8 characters', 'อย่างน้อย 8 ตัวอักษร')} value={pw.n1} onChange={e => setPw({ ...pw, n1: e.target.value })} /></div>
-          <div className="sfield"><label htmlFor="p2">{t('Confirm new password', 'ยืนยันรหัสใหม่')}</label><input id="p2" type="password" autoComplete="new-password" value={pw.n2} onChange={e => setPw({ ...pw, n2: e.target.value })} /></div>
-          <div className="sact"><button className="btn" disabled={busy || !pw.cur} onClick={changePw}>{busy && <Spin />}{t('Change password', 'เปลี่ยนรหัสผ่าน')}</button></div>
-        </div>
-        <div className="scard" style={{ marginTop: 14 }}><button className="srow danger" style={{ color: 'var(--red)' }} onClick={signOut} disabled={busy}>{busy && <Spin />}{t('Sign out', 'ออกจากระบบ')}</button></div>
-      </>)}
+    {!me.admin ? (
+      <div className="scard"><div className="sact"><button className="btn" disabled={!!busy || !me.ready} onClick={() => run('in', adminSignIn)}>{busy === 'in' ? <Spin /> : <Icon name="signin" />}{t('Sign in with Google', 'เข้าสู่ระบบด้วย Google')}</button>
+        <span className="mute" style={{ alignSelf: 'center' }}>{t('For the admin only. Reading lectures and joining a quiz need no sign-in.', 'สำหรับ admin เท่านั้น การอ่าน lecture และเล่น quiz ไม่ต้องเข้าสู่ระบบ')}</span></div></div>
+    ) : (<>
+      <div className="scard">
+        <div className="srow"><span className="grow">{me.user?.displayName || 'Admin'}<small>{me.user?.email}</small></span><span className="sval">Admin</span></div>
+        <div className="srow"><span className="grow">Google Drive<small>{drive.linked ? t('Linked for good · Jimmy-archives/public and /private', 'เชื่อมถาวรแล้ว · Jimmy-archives/public และ /private') : drive.ready ? t('Linked for 1 hour', 'เชื่อมแล้ว 1 ชั่วโมง') : t('Not linked', 'ยังไม่ได้เชื่อม')}</small></span>
+          {drive.linked ? <button className="btn ghost sm" disabled={!!busy} onClick={() => run('un', () => unlinkDrive(), t('Drive unlinked', 'ยกเลิกการเชื่อม Drive แล้ว'))}>{busy === 'un' && <Spin />}{t('Unlink', 'ยกเลิก')}</button>
+            : <button className="btn sm" disabled={!!busy || !drive.configured} onClick={() => run('ln', () => (drive.canLink ? linkDrive() : getToken().then(ensureRoots)), t('Google Drive linked', 'เชื่อม Google Drive แล้ว'))}>{busy === 'ln' ? <Spin /> : <Icon name="drive" />}{t('Link Drive', 'เชื่อม Drive')}</button>}</div>
+        <div className="srow"><span className="grow">{t('Slides saved offline', 'สไลด์ที่เก็บไว้ใช้ offline')}<small>{off == null ? '' : `${off} ${t('file(s) on this device', 'ไฟล์ในเครื่องนี้')}`}</small></span>
+          <button className="btn ghost sm" disabled={!off || !!busy} onClick={() => run('cl', async () => { await clearOffline(); setOff(0) }, t('Cleared', 'ล้างแล้ว'))}>{busy === 'cl' && <Spin />}{t('Clear', 'ล้าง')}</button></div>
+      </div>
+      {!drive.configured && <div className="warn" style={{ marginTop: 10 }}>{t('NEXT_PUBLIC_GOOGLE_CLIENT_ID is not set in Vercel yet (see README).', 'ยังไม่ได้ใส่ NEXT_PUBLIC_GOOGLE_CLIENT_ID ใน Vercel (ดู README)')}</div>}
+      <div className="scard" style={{ marginTop: 14 }}><button className="srow" style={{ color: 'var(--red)' }} onClick={() => run('out', adminSignOut)} disabled={!!busy}>{busy === 'out' ? <Spin /> : <Icon name="signout" />}{t('Sign out', 'ออกจากระบบ')}</button></div>
+    </>)}
   </>)
 }
 

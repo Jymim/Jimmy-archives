@@ -1,9 +1,3 @@
-// Serves slides saved with "Save offline" even when there is no internet.
+// Old offline helper (Supabase era) retired: slides are now kept in Cache Storage by the app itself.
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
-self.addEventListener('fetch', e => {
-  const u = e.request.url
-  if (e.request.method === 'GET' && u.includes('/storage/v1/object/public/ja-slides/')) {
-    e.respondWith(caches.open('ja-slides-v1').then(c => c.match(u).then(hit => hit || fetch(e.request))))
-  }
-})

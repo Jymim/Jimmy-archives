@@ -1,0 +1,48 @@
+rules_version = '2';
+// Jimmy Archives. Paste this whole file in Firebase console > Firestore Database > Rules > Publish.
+// Admin = the first Google account that signs in to the app (saved in config/owner).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function google() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+    function isAdmin() { return google() && get(/databases/$(db)/documents/config/owner).data.uid == request.auth.uid; }
+    function game(g) { return get(/databases/$(db)/documents/games/$(g)).data; }
+
+    match /config/owner {
+      allow read: if google();
+      allow create: if google() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /config/live { allow read: if true; allow write: if isAdmin(); }
+    match /config/drive { allow read, write: if isAdmin(); }
+
+    match /items/{id} { allow read: if resource.data.zone == 'public' || isAdmin(); allow write: if isAdmin(); }
+    match /videos/{id} { allow read: if resource.data.vis == 'public' || isAdmin(); allow write: if isAdmin(); }
+    match /quizzes/{id} { allow read, write: if isAdmin(); }
+
+    match /games/{g} {
+      allow read: if true;
+      allow write: if isAdmin();
+      match /players/{p} {
+        allow read: if request.auth != null && (request.auth.uid == p || isAdmin());
+        allow create: if request.auth != null && request.auth.uid == p
+          && request.resource.data.keys().hasOnly(['nick', 'photo', 'at'])
+          && request.resource.data.nick is string && request.resource.data.nick.size() > 0 && request.resource.data.nick.size() <= 20
+          && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() < 60000))
+          && game(g).phase in ['lobby', 'q', 'res', 'rank'];
+        allow update, delete: if isAdmin();
+      }
+      match /answers/{a} {
+        allow read: if isAdmin();
+        allow create: if request.auth != null
+          && a == request.auth.uid + '_' + string(request.resource.data.qi)
+          && request.resource.data.keys().hasOnly(['pid', 'qi', 'a', 'at'])
+          && request.resource.data.pid == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.a is int && request.resource.data.a >= 0 && request.resource.data.a <= 3
+          && game(g).phase == 'q' && game(g).qi == request.resource.data.qi
+          && exists(/databases/$(db)/documents/games/$(g)/players/$(request.auth.uid));
+        allow update, delete: if false;
+      }
+    }
+  }
+}

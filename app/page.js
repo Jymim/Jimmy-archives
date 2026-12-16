@@ -1,34 +1,66 @@
+'use client'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import Icon from '@/components/Icon'
-import { getViewer } from '@/lib/viewer'
-import { serverT } from '@/lib/lang-server'
-import { BtnLink } from '@/components/Spin'
-export const dynamic = 'force-dynamic'
+import { useT } from '@/components/Lang'
+import { useMe } from '@/lib/me'
+import { allItems, col, ref, getDocs, onSnapshot } from '@/lib/db'
+import { FileRow, Viewer } from '@/components/Files'
+import { firebaseReady } from '@/lib/firebase'
 
-// Home: the admin goes straight to the manage page; everyone else sees how to learn on their own.
-export default async function Home() {
-  const v = await getViewer()
-  if (v.admin) redirect('/admin')
-  const t = await serverT()
+function AdminHome() {
+  const t = useT()
+  const [items, setItems] = useState(null), [nq, setNq] = useState(0), [live, setLive] = useState(null), [view, setView] = useState(null)
+  useEffect(() => {
+    allItems(true).then(setItems).catch(() => setItems([]))
+    getDocs(col('quizzes')).then(s => setNq(s.size)).catch(() => {})
+    return onSnapshot(ref('config', 'live'), s => setLive(s.exists() && s.data().gameId ? s.data() : null), () => {})
+  }, [])
+  const files = (items || []).filter(i => i.type !== 'folder')
+  const recent = [...files].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 5)
+  return (<>
+    <div className="pghead"><h1>{t('Welcome back', 'สวัสดีครับ อาจารย์')}</h1></div>
+    {live && <div className="hostc"><div style={{ flex: 1 }}><small><span className="live" />{t('Live quiz now', 'quiz ที่เปิดอยู่')}</small><b style={{ fontSize: '1.2rem' }}>{live.title}</b></div><Link className="btn solid" href="/live">{t('Open', 'ไปที่ห้อง')}</Link></div>}
+    <div className="totals">
+      <div><b>{items ? files.filter(i => i.zone === 'public').length : '–'}</b><span>{t('Public files', 'ไฟล์ Public')}</span></div>
+      <div><b>{items ? files.filter(i => i.zone === 'private').length : '–'}</b><span>{t('Private files', 'ไฟล์ Private')}</span></div>
+      <div><b>{nq}</b><span>Quiz</span></div>
+    </div>
+    <div className="sec"><b>{t('Shortcuts', 'ทางลัด')}</b></div>
+    <div className="grid2">
+      <Link className="tile" href="/files"><span className="ti"><Icon name="upload" /></span><b>{t('Upload files', 'อัปโหลดไฟล์')}</b><small>{t('Into Google Drive', 'เข้า Google Drive')}</small></Link>
+      <Link className="tile" href="/live"><span className="ti"><Icon name="cast" /></span><b>{t('Start lecture', 'เริ่มสอน')}</b><small>{t('Full screen with quiz', 'นำเสนอเต็มจอ พร้อม quiz')}</small></Link>
+      <Link className="tile" href="/quiz/new"><span className="ti"><Icon name="plus" /></span><b>{t('New quiz', 'สร้าง quiz')}</b><small>{t('Linked or standalone', 'ผูกกับ lecture หรือแยกเดี่ยว')}</small></Link>
+      <Link className="tile" href="/videos?add=1"><span className="ti"><Icon name="video" /></span><b>{t('Add video', 'เพิ่มวิดีโอ')}</b><small>YouTube / Google Drive</small></Link>
+    </div>
+    <div className="sec"><b>{t('Recent files', 'ไฟล์ล่าสุด')}</b><Link href="/files" className="hint">{t('See all', 'ดูทั้งหมด')}</Link></div>
+    {items === null ? <div className="empty"><span className="spin" /></div>
+      : recent.length ? <div className="fm">{recent.map(f => <FileRow key={f.id} f={f} admin onOpen={() => setView(f)} />)}</div>
+      : <div className="card empty">{t('No files yet. Start in the File manager.', 'ยังไม่มีไฟล์ เริ่มที่หน้าคลังไฟล์ได้เลย')}</div>}
+    {view && <Viewer f={view} admin onClose={() => setView(null)} />}
+  </>)
+}
+
+function VisitorHome() {
+  const t = useT()
   const steps = [
-    [t('Pick a lecture', 'เลือก lecture ที่สนใจ'), t('Lecture materials lists everything open to you.', 'เมนู Lecture materials รวมเรื่องที่เปิดให้คุณอ่านได้')],
-    [t('Learn along with the teacher', 'เรียนไปพร้อมกับอาจารย์'), t('The teacher leads the slides in class and you follow along. Your part is Live quiz: open it in class or scan the QR code on the teacher screen.', 'อาจารย์เป็นผู้นำสไลด์ในห้องเรียน คุณเรียนไปพร้อมกัน และร่วมสนุกผ่าน Live quiz ได้โดยเข้าเมนู Live quiz หรือสแกน QR จากหน้าจออาจารย์')],
-    [t('Watch the videos', 'ดูวิดีโอ'), t('Video repository holds lecture clips and general knowledge worth learning.', 'Video repository รวมคลิป lecture และความรู้ทั่วไปที่น่าเรียนรู้ ดูทบทวนได้ทุกเมื่อ')],
+    [t('Pick a topic', 'เลือกเรื่องที่สนใจ'), t('Open Lecture materials and browse by folder', 'เปิดเมนู Lecture materials แล้วเลือกโฟลเดอร์ตามหมวด')],
+    [t('Read slides and files', 'อ่านสไลด์และเอกสาร'), t('Read right in the browser, no download and no login', 'เปิดอ่านบนเว็บได้ทันที ไม่ต้องดาวน์โหลด ไม่ต้อง log in')],
+    [t('Watch the videos', 'ดูวิดีโอประกอบ'), t('Surgical clips and talks are in Videos', 'คลิปผ่าตัดและคำอธิบายอยู่ในเมนูวิดีโอ')],
+    [t('Join the live quiz in class', 'ร่วม Live quiz ในห้องเรียน'), t('Scan the QR on the screen, type a nickname and take a selfie', 'สแกน QR บนจอ ตั้งชื่อเล่นและถ่ายรูปตัวเอง')],
   ]
   return (<>
-    <div className="hero">
-      <p><b>{t('Surgery learning hub', 'เรียนศัลยศาสตร์ด้วยตัวเอง')}</b><br /><span className="mute">{t('Slides, videos and files from the Department of Surgery, Lamphun Hospital.', 'สไลด์ วิดีโอ และเอกสารจากกลุ่มงานศัลยกรรม โรงพยาบาลลำพูน')}</span></p>
-      <div className="row" style={{ flex: '0 0 auto' }}><BtnLink className="btn" href="/lectures"><Icon name="book" />{t('Start learning', 'เริ่มเรียน')}</BtnLink><BtnLink className="btn ghost" href="/live"><Icon name="cast" />Live quiz</BtnLink></div>
-    </div>
-    <h3 style={{ margin: '4px 4px 8px' }}>{t('How to learn on your own', 'วิธีเรียนรู้ด้วยตัวเอง')}</h3>
-    <div className="steps">
-      {steps.map((s, i) => (
-        <div className="card step" key={i}><div className="bub"><b><span className="n">{i + 1}</span>{s[0]}</b><span>{s[1]}</span></div></div>))}
-    </div>
-    {v.user
-      ? <div className="okmsg">{t('Signed in: lectures opened for your year show up in Lecture materials too.', 'เข้าสู่ระบบแล้ว: บทเรียนที่เปิดให้ชั้นปีของคุณจะแสดงใน Lecture materials ด้วย')}</div>
-      : <div className="panelc"><h3 style={{ margin: '0 0 4px' }}>{t('Have a Logbook account?', 'มีบัญชี Logbook อยู่แล้ว?')}</h3><p className="mute" style={{ margin: '0 0 10px' }}>{t('Sign in to see lectures opened only for your year.', 'เข้าสู่ระบบเพื่อดู lecture ที่เปิดเฉพาะชั้นปีของคุณ')}</p><BtnLink href="/login" className="btn">{t('Sign in', 'เข้าสู่ระบบ')}</BtnLink></div>}
-    <div className="mascot"><img src="/logo-full.png" alt="Jimmy Archives" width="720" height="518" /></div>
+    <div className="hero"><div className="k"><Icon name="book" />Surgery Learning Hub</div><h2>Jimmy Archives</h2><div style={{ height: 10 }} />
+      <div className="acts"><Link className="btn solid" href="/lectures">{t('Start reading', 'เริ่มอ่าน')}</Link><Link className="btn" href="/live">Live quiz</Link></div></div>
+    <div className="sec"><b>{t('How to use', 'วิธีใช้งาน')}</b></div>
+    <div className="card">{steps.map((s, i) => <div className="step" key={i}><span className="n">{i + 1}</span><div><b>{s[0]}</b><span>{s[1]}</span></div></div>)}</div>
+    <div className="mascot"><img src="/logo-full.png" alt="Jimmy Archives" /></div>
   </>)
+}
+
+export default function Home() {
+  const me = useMe(), t = useT()
+  if (!firebaseReady()) return <div className="card warn">{t('Firebase is not set up yet. Add the NEXT_PUBLIC_FIREBASE_* values in Vercel (see README).', 'ยังไม่ได้ตั้งค่า Firebase ใส่ค่า NEXT_PUBLIC_FIREBASE_* ใน Vercel ก่อน (ดู README)')}</div>
+  if (!me.ready && me.hint) return <div className="pageload"><span className="spin" /></div>
+  return me.admin ? <AdminHome /> : <VisitorHome />
 }
