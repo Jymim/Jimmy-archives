@@ -5,4 +5,4 @@ Surgery learning hub (public lecture page for students + admin content manager).
 2. Vercel > Environment Variables: copy the three values from the Logbook project (see `.env.example`).
 3. Admin sign-in uses the Logbook admin account (/login).
 
-4. Student year for "chosen years" lectures is read from the Logbook `profiles` table (`year`, else `study_year`, `class_year`, `student_year`). If your column has another name, add it to `YEAR_FIELDS` in `lib/viewer.js`.
+4. "Chosen years" lectures use `profiles.year` from the Logbook (4, 5, 6, or 7 = Intern).

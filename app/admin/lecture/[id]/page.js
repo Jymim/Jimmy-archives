@@ -33,7 +33,7 @@ export default async function EditLecture({ params }) {
               <legend className="mute">{t('Who can open this lecture', 'ใครเปิดดูได้')}</legend>
               {[['private', 'Private', t('Only you (admin).', 'เฉพาะ admin')], ['public', t('Public for all', 'Public ทุกคน'), t('Anyone, no sign-in.', 'ทุกคน ไม่ต้องเข้าสู่ระบบ')], ['years', t('Chosen years', 'เลือกชั้นปี'), t('Signed-in students of the years below (year from the Logbook profile).', 'นักศึกษาที่เข้าสู่ระบบและอยู่ชั้นปีด้านล่าง (ชั้นปีจากโปรไฟล์ Logbook)')]].map(([k, n, d]) => (
                 <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 0' }}><input type="radio" name="visibility" value={k} defaultChecked={vis === k} style={{ width: 'auto', marginTop: 5 }} /><span><b>{n}</b><br /><span className="mute" style={{ fontSize: '.8rem' }}>{d}</span></span></label>))}
-              <div className="row" style={{ gap: 14, marginTop: 6 }}>{[1, 2, 3, 4, 5, 6].map(y => (<label key={y} style={{ flex: '0 0 auto' }}><input type="checkbox" name="years" value={y} defaultChecked={(l.years || []).includes(y)} style={{ width: 'auto' }} /> {t('Year', 'ปี')} {y}</label>))}</div>
+              <div className="row" style={{ gap: 14, marginTop: 6 }}>{[4, 5, 6, 7].map(y => (<label key={y} style={{ flex: '0 0 auto' }}><input type="checkbox" name="years" value={y} defaultChecked={(l.years || []).includes(y)} style={{ width: 'auto' }} /> {y === 7 ? 'Intern' : `${t('Year', 'ปี')} ${y}`}</label>))}</div>
             </fieldset>
             <button className="btn" style={{ justifySelf: 'start' }}>{t('Save', 'บันทึก')}</button>
           </form>
