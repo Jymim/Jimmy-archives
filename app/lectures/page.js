@@ -4,13 +4,15 @@ import VisBadge from '@/components/VisBadge'
 import { adminClient } from '@/lib/supabase/admin'
 import { getViewer, canView } from '@/lib/viewer'
 import { serverT } from '@/lib/lang-server'
+import { BtnLink } from '@/components/Spin'
 export const dynamic = 'force-dynamic'
 
 export default async function Lectures({ searchParams }) {
   const t = await serverT()
   const { q = '', topic = '' } = await searchParams
-  const db = adminClient(), v = await getViewer()
-  const [{ data: topics }, { data: all }, { data: items0 }] = await Promise.all([
+  const db = adminClient()
+  const [v, { data: topics }, { data: all }, { data: items0 }] = await Promise.all([
+    getViewer(),
     db.from('ja_topics').select('*').order('sort').order('title'),
     db.from('ja_lectures').select('*').order('sort').order('title'),
     db.from('ja_items').select('lecture_id, kind, title'),
@@ -31,7 +33,7 @@ export default async function Lectures({ searchParams }) {
   const link = x => (x ? `/lectures?topic=${x}${q ? `&q=${encodeURIComponent(q)}` : ''}` : q ? `/lectures?q=${encodeURIComponent(q)}` : '/lectures')
   return (
     <>
-      <div className="ph"><h1>Lecture materials{needle ? <span className="mute" style={{ fontSize: '1rem', fontWeight: 500 }}> · “{q}”</span> : null}</h1>{admin && <Link href="/admin" className="btn ghost sm"><Icon name="edit" />{t('Manage', 'จัดการ')}</Link>}</div>
+      <div className="ph"><h1>Lecture materials{needle ? <span className="mute" style={{ fontSize: '1rem', fontWeight: 500 }}> · “{q}”</span> : null}</h1>{admin && <BtnLink href="/admin" className="btn ghost sm"><Icon name="edit" />{t('Manage', 'จัดการ')}</BtnLink>}</div>
       {(topics || []).length > 0 && (
         <div className="chips">
           <Link href={link('')} className={'chipf' + (!topic ? ' on' : '')}>{t('All', 'ทั้งหมด')}</Link>
@@ -41,7 +43,7 @@ export default async function Lectures({ searchParams }) {
       {hidden > 0 && !admin && (
         <div className="panelc" style={{ marginBottom: 12, textAlign: 'center' }}>
           <p className="mute" style={{ margin: '0 0 8px' }}>{v.user ? t(`${hidden} more lecture(s) are not open for your year.`, `ยังมี ${hidden} บทเรียนที่ไม่ได้เปิดให้ชั้นปีของคุณ`) : t(`${hidden} more lecture(s) are open only to students who sign in.`, `ยังมี ${hidden} บทเรียนที่เปิดเฉพาะนักศึกษาที่เข้าสู่ระบบ`)}</p>
-          {!v.user && <Link href="/login" className="btn sm">{t('Sign in', 'เข้าสู่ระบบ')}</Link>}
+          {!v.user && <BtnLink href="/login" className="btn sm">{t('Sign in', 'เข้าสู่ระบบ')}</BtnLink>}
         </div>)}
       {groups.map(g => (
         <section key={g.id || 'other'}>

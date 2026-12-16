@@ -7,6 +7,7 @@ import { useT, useLang } from '@/components/Lang'
 import { useSettings, setSettings, liveAccent, currentSeason } from '@/lib/settings'
 import { seasonName } from '@/lib/season'
 import { ColorPicker, DEFAULT_TH } from '@/components/ColorPicker'
+import { Spin } from '@/components/Spin'
 
 const THEMES = [['Green', DEFAULT_TH], ['Ocean', '#2f6fa8'], ['Teal', '#0e8c86'], ['Plum', '#7a4aa8'], ['Rose', '#c2416b'], ['Amber', '#c27a12'], ['Graphite', '#4b5563']]
 const _EN = { hot: 'Hot season', rain: 'Rainy season', cool: 'Cool season', newyear: 'New Year', cny: 'Chinese New Year', valentine: "Valentine's Day", songkran: 'Songkran', mother: "Mother's Day", halloween: 'Halloween', loy: 'Loy Krathong', father: "Father's Day", christmas: 'Christmas' }
@@ -61,7 +62,7 @@ function Account() {
     if (error) say(t('Wrong email or password.', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง')); else { setF({ email: '', pw: '' }); await load() }
     setBusy(false)
   }
-  async function signOut() { await sb.auth.signOut(); setMsg(null); await load() }
+  async function signOut() { setBusy(true); try { await sb.auth.signOut(); setMsg(null); await load() } finally { setBusy(false) } }
   async function changePw() {
     setMsg(null)
     if (pw.n1.length < 8) return say(t('New password must be at least 8 characters.', 'รหัสใหม่ต้องมีอย่างน้อย 8 ตัวอักษร'))
@@ -82,7 +83,7 @@ function Account() {
         <form className="scard" onSubmit={signIn}>
           <div className="sfield"><label htmlFor="se">{t('Email', 'อีเมล')}</label><input id="se" type="email" autoComplete="username" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} /></div>
           <div className="sfield"><label htmlFor="sp">{t('Password', 'รหัสผ่าน')}</label><input id="sp" type="password" autoComplete="current-password" required value={f.pw} onChange={e => setF({ ...f, pw: e.target.value })} /></div>
-          <div className="sact"><button className="btn" disabled={busy}>{t('Sign in', 'เข้าสู่ระบบ')}</button><span className="mute" style={{ alignSelf: 'center' }}>{t('Not needed to read lectures or join a quiz.', 'ไม่ต้องเข้าสู่ระบบก็ดูบทเรียนและเล่นควิซได้')}</span></div>
+          <div className="sact"><button className="btn" disabled={busy}>{busy && <Spin />}{t('Sign in', 'เข้าสู่ระบบ')}</button><span className="mute" style={{ alignSelf: 'center' }}>{t('Not needed to read lectures or join a quiz.', 'ไม่ต้องเข้าสู่ระบบก็ดูบทเรียนและเล่นควิซได้')}</span></div>
         </form>)
       : (<>
         <div className="scard">
@@ -94,9 +95,9 @@ function Account() {
           <div className="sfield"><label htmlFor="pc">{t('Current password', 'รหัสปัจจุบัน')}</label><input id="pc" type="password" autoComplete="current-password" value={pw.cur} onChange={e => setPw({ ...pw, cur: e.target.value })} /></div>
           <div className="sfield"><label htmlFor="p1">{t('New password', 'รหัสใหม่')}</label><input id="p1" type="password" autoComplete="new-password" placeholder={t('At least 8 characters', 'อย่างน้อย 8 ตัวอักษร')} value={pw.n1} onChange={e => setPw({ ...pw, n1: e.target.value })} /></div>
           <div className="sfield"><label htmlFor="p2">{t('Confirm new password', 'ยืนยันรหัสใหม่')}</label><input id="p2" type="password" autoComplete="new-password" value={pw.n2} onChange={e => setPw({ ...pw, n2: e.target.value })} /></div>
-          <div className="sact"><button className="btn" disabled={busy || !pw.cur} onClick={changePw}>{t('Change password', 'เปลี่ยนรหัสผ่าน')}</button></div>
+          <div className="sact"><button className="btn" disabled={busy || !pw.cur} onClick={changePw}>{busy && <Spin />}{t('Change password', 'เปลี่ยนรหัสผ่าน')}</button></div>
         </div>
-        <div className="scard" style={{ marginTop: 14 }}><button className="srow danger" style={{ color: 'var(--red)' }} onClick={signOut}>{t('Sign out', 'ออกจากระบบ')}</button></div>
+        <div className="scard" style={{ marginTop: 14 }}><button className="srow danger" style={{ color: 'var(--red)' }} onClick={signOut} disabled={busy}>{busy && <Spin />}{t('Sign out', 'ออกจากระบบ')}</button></div>
       </>)}
   </>)
 }
@@ -112,7 +113,6 @@ export default function Settings() {
       <div className="sgh">{t('Appearance', 'รูปลักษณ์')}</div>
       <div className="scard">
         <div className="srow"><span className="grow">{t('Language', 'ภาษา')}</span><Seg value={lang} label="Language" items={[['th', 'ไทย'], ['en', 'EN']]} onPick={pickLang} /></div>
-        <div className="srow"><span className="grow">{t('Mode', 'โหมด')}</span><Seg value={s.mode} label="Mode" items={[['auto', t('Auto', 'อัตโนมัติ')], ['light', t('Light', 'สว่าง')], ['dark', t('Dark', 'มืด')]]} onPick={v => setSettings({ mode: v })} /></div>
         <div className="srow"><span className="grow">{t('Text size', 'ขนาดตัวอักษร')}</span><Seg value={s.size} label="Text size" items={[['s', t('Small', 'เล็ก')], ['m', t('Medium', 'กลาง')], ['l', t('Large', 'ใหญ่')]]} onPick={v => setSettings({ size: v })} /></div>
         <div className="srow"><span className="grow">{t('Seasonal theme', 'ธีมตามฤดูกาล')}</span>{s.seasonal ? <small className="sval">{now}</small> : null}
           <Tg on={s.seasonal} label="Seasonal theme" onClick={() => setSettings({ seasonal: !s.seasonal })} /></div>

@@ -4,12 +4,14 @@ import VideoCard from '@/components/VideoCard'
 import { adminClient } from '@/lib/supabase/admin'
 import { getViewer, canView } from '@/lib/viewer'
 import { serverT } from '@/lib/lang-server'
+import { BtnLink } from '@/components/Spin'
 export const dynamic = 'force-dynamic'
 
 export default async function Videos() {
   const t = await serverT()
-  const db = adminClient(), v = await getViewer()
-  const [{ data: items0 }, { data: all }] = await Promise.all([
+  const db = adminClient()
+  const [v, { data: items0 }, { data: all }] = await Promise.all([
+    getViewer(),
     db.from('ja_items').select('*').eq('kind', 'video').order('title'),
     db.from('ja_lectures').select('*'),
   ])
@@ -24,7 +26,7 @@ export default async function Videos() {
       <div className="mats">
         {(items || []).map(it => (
           <div className="mat" key={it.id}><VideoCard item={it} /><small>{lt[it.lecture_id]}</small>
-            <Link className="btn ghost sm" href={`/lecture/${it.lecture_id}`}>{t('Open lecture', 'เปิดบทเรียน')}</Link></div>
+            <BtnLink className="btn ghost sm" href={`/lecture/${it.lecture_id}`}>{t('Open lecture', 'เปิดบทเรียน')}</BtnLink></div>
         ))}
       </div>
     </>

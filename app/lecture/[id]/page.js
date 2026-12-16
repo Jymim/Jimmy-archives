@@ -8,19 +8,21 @@ import { adminClient } from '@/lib/supabase/admin'
 import { getViewer, canView } from '@/lib/viewer'
 import { embedUrl } from '@/lib/media'
 import { serverT } from '@/lib/lang-server'
+import { BtnLink } from '@/components/Spin'
 export const dynamic = 'force-dynamic'
 
 export default async function Lecture({ params }) {
   const t = await serverT()
   const { id } = await params
-  const db = adminClient(), v = await getViewer(), admin = v.admin
-  const { data: lec } = await db.from('ja_lectures').select('*').eq('id', id).maybeSingle()
+  const db = adminClient()
+  const [v, { data: lec }] = await Promise.all([getViewer(), db.from('ja_lectures').select('*').eq('id', id).maybeSingle()])
+  const admin = v.admin
   if (!lec) notFound()
   if (!canView(lec, v)) return (
     <div className="panelc" style={{ maxWidth: 520, margin: '20px auto', textAlign: 'center' }}>
       <h2 style={{ justifyContent: 'center' }}><Icon name="lock" />{t('This lecture is not open to you', 'บทเรียนนี้ยังไม่เปิดให้คุณ')}</h2>
       <p className="mute">{v.user ? t('It is open only to certain years.', 'เปิดเฉพาะบางชั้นปี') : t('Sign in with your Logbook account if it is open to your year.', 'เข้าสู่ระบบด้วยบัญชี Logbook หากบทเรียนนี้เปิดให้ชั้นปีของคุณ')}</p>
-      {!v.user && <Link className="btn" href="/login">{t('Sign in', 'เข้าสู่ระบบ')}</Link>} <Link className="btn ghost" href="/lectures">{t('Back to lectures', 'กลับไปหน้าบทเรียน')}</Link>
+      {!v.user && <BtnLink className="btn" href="/login">{t('Sign in', 'เข้าสู่ระบบ')}</BtnLink>} <BtnLink className="btn ghost" href="/lectures">{t('Back to lectures', 'กลับไปหน้าบทเรียน')}</BtnLink>
     </div>)
   const [{ data: items }, { data: topic }] = await Promise.all([
     db.from('ja_items').select('*').eq('lecture_id', id).order('sort').order('title'),
@@ -37,8 +39,8 @@ export default async function Lecture({ params }) {
           {lec.description && <p className="mute" style={{ margin: '6px 0 0' }}>{lec.description}</p>}
           <div className="tags"><VisBadge l={lec} t={t} /></div></div>
         <div className="acts">
-          {slides[0] && <Link className="btn" href={`/present/${slides[0].id}`}><Icon name="slides" />{t('Present full screen', 'นำเสนอเต็มจอ')}</Link>}
-          {admin && <Link className="btn ghost" href={`/admin/lecture/${id}`}><Icon name="edit" />{t('Edit', 'แก้ไข')}</Link>}
+          {slides[0] && <BtnLink className="btn" href={`/present/${slides[0].id}`}><Icon name="slides" />{t('Present full screen', 'นำเสนอเต็มจอ')}</BtnLink>}
+          {admin && <BtnLink className="btn ghost" href={`/admin/lecture/${id}`}><Icon name="edit" />{t('Edit', 'แก้ไข')}</BtnLink>}
         </div>
       </div>
       <div className="cols2">
@@ -51,7 +53,7 @@ export default async function Lecture({ params }) {
               <div className="panelc" key={it.id}>
                 <h2><Icon name="slides" />{it.title}
                   <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-                    {src && <Link className="btn sm" href={`/present/${it.id}`}>{t('Present', 'นำเสนอ')}</Link>}
+                    {src && <BtnLink className="btn sm" href={`/present/${it.id}`}>{t('Present', 'นำเสนอ')}</BtnLink>}
                     {open && <a className="btn ghost sm" href={open} target="_blank" rel="noreferrer">{t('Open', 'เปิด')} <Icon name="external" /></a>}</span></h2>
                 {src ? <div className="frame" style={{ borderRadius: 12, overflow: 'hidden' }}><iframe src={src} allowFullScreen loading="lazy" title={it.title} /></div> : <p className="mute">{t('This link cannot be shown here.', 'ลิงก์นี้แสดงในหน้านี้ไม่ได้')}</p>}
               </div>)

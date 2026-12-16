@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { joinSession } from '../quiz-actions'
 import PlayerIcon, { ICONS } from '@/components/PlayerIcons'
 import { useT } from '@/components/Lang'
+import { Spin } from '@/components/Spin'
 
 export default function JoinForm({ pin: p0, fixedPin = false }) {
   const [pin, setPin] = useState(p0), [nick, setNick] = useState(''), [icon, setIcon] = useState('star'), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
@@ -29,7 +30,7 @@ export default function JoinForm({ pin: p0, fixedPin = false }) {
           </button>
         ))}
       </div>
-      <button className="btn" disabled={busy}>{busy ? t('Joining', 'กำลังเข้าร่วม') : t('Join', 'เข้าร่วม')}</button>
+      <button className="btn" disabled={busy}>{busy && <Spin />}{busy ? t('Joining', 'กำลังเข้าร่วม') : t('Join', 'เข้าร่วม')}</button>
     </form>
   )
 }

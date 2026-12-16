@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
@@ -8,6 +8,7 @@ import { SeasonBg, SeasonIll } from './Season'
 import { useT } from './Lang'
 import { apply, useSettings, currentSeason } from '@/lib/settings'
 import { SEASON } from '@/lib/season'
+import { BtnLink } from '@/components/Spin'
 
 const HIDE = ['/admin/host', '/present', '/play']
 export default function Shell({ children }) {
@@ -22,14 +23,19 @@ export default function Shell({ children }) {
   }, [s])
   useEffect(() => { document.documentElement.classList.toggle('season', !!season) }, [season])
   useEffect(() => { setOpen(false) }, [path])
-  useEffect(() => {
-    const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-    sb.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) return setMe(null)
-      const { data } = await sb.from('profiles').select('full_name, role').eq('id', user.id).maybeSingle()
-      setMe({ name: data?.full_name || user.email, role: data?.role })
-    }).catch(() => {})
-  }, [path])
+  // Who is signed in: read from the local session on each page change (no network call), and the profile is fetched only when the person changes.
+  const [sb] = useState(() => createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY))
+  const last = useRef(undefined)
+  const load = useCallback(async session => {
+    const user = session?.user
+    if (last.current === (user?.id || null)) return
+    last.current = user?.id || null
+    if (!user) return setMe(null)
+    const { data } = await sb.from('profiles').select('full_name, role').eq('id', user.id).maybeSingle()
+    if (last.current === user.id) setMe({ name: data?.full_name || user.email, role: data?.role })
+  }, [sb])
+  useEffect(() => { sb.auth.getSession().then(({ data }) => load(data.session)).catch(() => {}) }, [path, sb, load])
+  useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, session) => { load(session) }); return () => data.subscription.unsubscribe() }, [sb, load])
   if (HIDE.some(h => path.startsWith(h))) return <>{children}</>
 
   const admin = me?.role === 'admin'
@@ -51,7 +57,7 @@ export default function Shell({ children }) {
         <div className="tbr">
           {me ? <span className="uchip"><span className="av">{(me.name || '?').trim().slice(0, 1).toUpperCase()}</span>
             <span className="un hide-m"><b>{me.name}</b><small>{ROLE[me.role] || ''}</small></span></span>
-            : <Link href="/login" className="btn ghost sm">{t('Sign in', 'เข้าสู่ระบบ')}</Link>}
+            : <BtnLink href="/login" className="btn ghost sm">{t('Sign in', 'เข้าสู่ระบบ')}</BtnLink>}
           <Link href="/settings" className={'iconb' + (path.startsWith('/settings') ? ' on' : '')} aria-label={t('Settings', 'ตั้งค่า')}><Icon name="gear" /></Link>
         </div>
       </header>

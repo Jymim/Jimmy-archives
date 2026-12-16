@@ -2,20 +2,22 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useT } from '@/components/Lang'
+import { Spin } from '@/components/Spin'
 
 const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 export default function Presenter({ title, src, openUrl, isPdf, back }) {
   const t = useT()
   const box = useRef(null)
   const [sec, setSec] = useState(0), [run, setRun] = useState(false), [laser, setLaser] = useState(false), [pos, setPos] = useState({ x: -50, y: -50 })
-  const [saved, setSaved] = useState(false), [msg, setMsg] = useState('')
+  const [saved, setSaved] = useState(false), [saving, setSaving] = useState(false), [msg, setMsg] = useState('')
   useEffect(() => { if (!run) return; const t = setInterval(() => setSec(s => s + 1), 1000); return () => clearInterval(t) }, [run])
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
     if (isPdf && 'caches' in window) caches.open('ja-slides-v1').then(c => c.match(src)).then(r => setSaved(!!r))
   }, [src, isPdf])
   async function save() {
-    try { const c = await caches.open('ja-slides-v1'); await c.add(src); setSaved(true); setMsg(t('Saved on this device. It will open without internet.', 'บันทึกในเครื่องแล้ว เปิดได้โดยไม่ต้องใช้อินเทอร์เน็ต')) } catch { setMsg(t('Could not save this file.', 'บันทึกไฟล์ไม่สำเร็จ')) }
+    setSaving(true)
+    try { const c = await caches.open('ja-slides-v1'); await c.add(src); setSaved(true); setMsg(t('Saved on this device. It will open without internet.', 'บันทึกในเครื่องแล้ว เปิดได้โดยไม่ต้องใช้อินเทอร์เน็ต')) } catch { setMsg(t('Could not save this file.', 'บันทึกไฟล์ไม่สำเร็จ')) } finally { setSaving(false) }
   }
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : box.current?.requestFullscreen())
   const move = e => { const p = e.touches ? e.touches[0] : e; setPos({ x: p.clientX, y: p.clientY }) }
@@ -30,7 +32,7 @@ export default function Presenter({ title, src, openUrl, isPdf, back }) {
         <button className="btn ghost" onClick={() => setRun(r => !r)}>{run ? t('Pause', 'หยุด') : t('Timer', 'จับเวลา')}</button>
         {sec > 0 && <button className="btn ghost" onClick={() => { setSec(0); setRun(false) }}>{t('Reset', 'รีเซ็ต')}</button>}
         <button className="btn ghost" onClick={() => setLaser(l => !l)}>{laser ? t('Pointer on', 'ปิดตัวชี้') : t('Pointer', 'ตัวชี้')}</button>
-        {isPdf && <button className="btn ghost" onClick={save} disabled={saved}>{saved ? t('Saved offline', 'บันทึกออฟไลน์แล้ว') : t('Save offline', 'บันทึกออฟไลน์')}</button>}
+        {isPdf && <button className="btn ghost" onClick={save} disabled={saved || saving}>{saving && <Spin />}{saved ? t('Saved offline', 'บันทึกออฟไลน์แล้ว') : t('Save offline', 'บันทึกออฟไลน์')}</button>}
         <button className="btn" onClick={full}>{t('Full screen', 'เต็มจอ')}</button>
       </div>
       <div style={{ position: 'relative', flex: 1 }}>

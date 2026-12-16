@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/auth'
 import { adminClient } from '@/lib/supabase/admin'
 import { serverT } from '@/lib/lang-server'
 import { addQuestion, deleteQuestion, startSession, deleteQuiz, setQuizLecture, updateQuestion, duplicateQuestion, setQuizSeconds } from '../../quiz-actions'
+import { Submit, BtnLink } from '@/components/Spin'
 export const dynamic = 'force-dynamic'
 
 export default async function Quiz({ params }) {
@@ -19,7 +20,7 @@ export default async function Quiz({ params }) {
   return (<>
     <div className="crumbs"><Link href="/admin">{t('Manage', 'จัดการ')}</Link><Icon name="chevron" /><span>{quiz.title}</span></div>
     <div className="ph"><h1>{quiz.title}</h1>
-      <form action={startSession}><input type="hidden" name="quiz_id" value={id} /><button className="btn" disabled={!(qs || []).length}>{t('Start a live game', 'เริ่มเกมสด')}</button></form></div>
+      <form action={startSession}><input type="hidden" name="quiz_id" value={id} /><Submit className="btn" disabled={!(qs || []).length}>{t('Start a live game', 'เริ่มเกมสด')}</Submit></form></div>
     <div className="cols2">
       <div>
         <div className="panelc"><h2>{t('Questions', 'คำถาม')} ({(qs || []).length})</h2>
@@ -38,11 +39,11 @@ export default async function Quiz({ params }) {
                 <div className="row">
                   <label style={{ flex: '0 0 auto' }}>{t('Seconds', 'วินาที')}</label><input name="seconds" type="number" defaultValue={q.seconds} min={5} max={120} style={{ maxWidth: 100 }} />
                   <select name="points_mult" defaultValue={String(q.points_mult)} aria-label={t('Points', 'คะแนน')}><option value="1">{t('Normal points', 'คะแนนปกติ')}</option><option value="2">{t('Double points', 'คะแนน x2')}</option><option value="0">{t('Not scored', 'ไม่นับคะแนน')}</option></select>
-                  <button className="btn">{t('Save question', 'บันทึกข้อนี้')}</button></div>
+                  <Submit className="btn">{t('Save question', 'บันทึกข้อนี้')}</Submit></div>
               </form>
               <div className="row" style={{ margin: '0 0 8px' }}>
-                <form action={duplicateQuestion} style={{ flex: '0 0 auto' }}><input type="hidden" name="id" value={q.id} /><button className="btn ghost sm"><Icon name="copy" />{t('Duplicate', 'ทำสำเนา')}</button></form>
-                <form action={deleteQuestion} style={{ flex: '0 0 auto' }}><input type="hidden" name="id" value={q.id} /><button className="btn red sm"><Icon name="trash" />{t('Remove', 'ลบ')}</button></form>
+                <form action={duplicateQuestion} style={{ flex: '0 0 auto' }}><input type="hidden" name="id" value={q.id} /><Submit className="btn ghost sm"><Icon name="copy" />{t('Duplicate', 'ทำสำเนา')}</Submit></form>
+                <form action={deleteQuestion} style={{ flex: '0 0 auto' }}><input type="hidden" name="id" value={q.id} /><Submit className="btn red sm"><Icon name="trash" />{t('Remove', 'ลบ')}</Submit></form>
               </div>
             </details>))}
           <form action={addQuestion} className="box" style={{ margin: '10px 0 0' }}>
@@ -53,24 +54,24 @@ export default async function Quiz({ params }) {
             {[0, 1, 2, 3].map(i => (<div className="row" key={i}><input name={'c' + i} placeholder={t('Choice ', 'ตัวเลือก ') + (i + 1)} required /><label style={{ flex: '0 0 auto' }}><input type="radio" name="correct" value={i} defaultChecked={i === 0} style={{ width: 'auto' }} /> {t('correct', 'ถูก')}</label></div>))}
             <div className="row"><label style={{ flex: '0 0 auto' }}>{t('Seconds', 'วินาที')}</label><input name="seconds" type="number" defaultValue={quiz.default_seconds || 20} min={5} max={120} style={{ maxWidth: 100 }} />
               <select name="points_mult" defaultValue="1" aria-label={t('Points', 'คะแนน')}><option value="1">{t('Normal points', 'คะแนนปกติ')}</option><option value="2">{t('Double points', 'คะแนน x2')}</option><option value="0">{t('Not scored', 'ไม่นับคะแนน')}</option></select>
-              <button className="btn">{t('Add question', 'เพิ่มคำถาม')}</button></div>
+              <Submit className="btn">{t('Add question', 'เพิ่มคำถาม')}</Submit></div>
           </form></div>
       </div>
       <aside>
         <div className="panelc"><h2>{t('Time per question', 'เวลาต่อข้อ (ค่าเริ่มต้น)')}</h2>
           <form action={setQuizSeconds} className="row"><input type="hidden" name="id" value={id} />
-            <input name="default_seconds" type="number" min={5} max={120} defaultValue={quiz.default_seconds || 20} aria-label={t('Seconds', 'วินาที')} /><button className="btn">{t('Save', 'บันทึก')}</button></form>
+            <input name="default_seconds" type="number" min={5} max={120} defaultValue={quiz.default_seconds || 20} aria-label={t('Seconds', 'วินาที')} /><Submit className="btn">{t('Save', 'บันทึก')}</Submit></form>
           <p className="mute" style={{ fontSize: '.8rem' }}>{t('Used when you add a question. Each question can have its own time. Points go by speed.', 'ใช้ตอนเพิ่มคำถามใหม่ แต่ละข้อตั้งเวลาเองได้ คะแนนตามความเร็ว')}</p></div>
         <div className="panelc"><h2>{t('Linked lecture', 'บทเรียนที่ผูกไว้')}</h2>
           <form action={setQuizLecture} className="row"><input type="hidden" name="id" value={id} />
             <select name="lecture_id" defaultValue={quiz.lecture_id || ''}><option value="">{t('None', 'ไม่ผูก')}</option>{(lectures || []).map(l => <option key={l.id} value={l.id}>{l.title}</option>)}</select>
-            <button className="btn">{t('Save', 'บันทึก')}</button></form>
+            <Submit className="btn">{t('Save', 'บันทึก')}</Submit></form>
           <p className="mute" style={{ fontSize: '.8rem' }}>{t('A live game shows its QR code on that lecture page.', 'เกมสดจะแสดง QR ที่หน้าบทเรียนนั้น')}</p></div>
         <div className="panelc"><h2>{t('Past games', 'เกมที่ผ่านมา')}</h2>
           {(sess || []).map(x => (<div key={x.id} className="row" style={{ margin: '4px 0' }}><span>PIN {x.pin} · {new Date(x.created_at).toLocaleString('en-GB')}</span>
-            {x.state !== 'ended' && <Link href={'/admin/host/' + x.id} className="btn ghost sm">{t('Open', 'เปิด')}</Link>}
+            {x.state !== 'ended' && <BtnLink href={'/admin/host/' + x.id} className="btn ghost sm">{t('Open', 'เปิด')}</BtnLink>}
             <a href={'/admin/export/' + x.id} className="btn ghost sm">Excel</a></div>))}</div>
-        <form action={deleteQuiz}><input type="hidden" name="id" value={id} /><button className="btn red">{t('Delete this quiz', 'ลบควิซนี้')}</button></form>
+        <form action={deleteQuiz}><input type="hidden" name="id" value={id} /><Submit className="btn red">{t('Delete this quiz', 'ลบควิซนี้')}</Submit></form>
       </aside>
     </div></>)
 }

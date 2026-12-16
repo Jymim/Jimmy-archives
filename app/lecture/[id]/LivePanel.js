@@ -6,6 +6,7 @@ import { createBrowserClient } from '@supabase/ssr'
 import Icon from '@/components/Icon'
 import { useT } from '@/components/Lang'
 import { startSession } from '../../admin/quiz-actions'
+import { Submit, BtnLink } from '@/components/Spin'
 
 // Shows the live quiz of this lecture (if one is running) so students can scan and join from the lecture page.
 export default function LivePanel({ lectureId, admin, quizzes }) {
@@ -26,15 +27,15 @@ export default function LivePanel({ lectureId, admin, quizzes }) {
           {qr && <img src={qr} alt="QR" />}
           <div className="mute">{t('Scan, or enter this PIN', 'สแกน หรือใส่ PIN นี้')}</div>
           <div className="pinbig">{s.pin}</div>
-          <Link className="btn" href={`/join?pin=${s.pin}`}>{t('Join now', 'เข้าร่วมเลย')}</Link>
-          {admin && <Link className="btn ghost sm" href={`/admin/host/${s.id}`}>{t('Open host screen', 'เปิดจอผู้สอน')}</Link>}
+          <BtnLink className="btn" href={`/join?pin=${s.pin}`}>{t('Join now', 'เข้าร่วมเลย')}</BtnLink>
+          {admin && <BtnLink className="btn ghost sm" href={`/admin/host/${s.id}`}>{t('Open host screen', 'เปิดจอผู้สอน')}</BtnLink>}
         </div>
       ) : <p className="mute" style={{ margin: 0 }}>{t('No live quiz right now. When the teacher starts one, a QR code appears here.', 'ตอนนี้ยังไม่มีควิซสด เมื่ออาจารย์เริ่ม จะมี QR ขึ้นที่นี่')}</p>}
       {admin && (
         <div style={{ marginTop: 14, display: 'grid', gap: 8 }}>
           {quizzes.map(q => (
-            <form key={q.id} action={startSession}><input type="hidden" name="quiz_id" value={q.id} /><button className="btn" style={{ width: '100%' }}>{t('Launch live quiz', 'เริ่มควิซสด')}: {q.title}</button></form>))}
-          {quizzes.length === 0 && <Link className="btn ghost sm" href="/admin">{t('Link a quiz to this lecture in Manage', 'ผูกควิซกับบทเรียนนี้ที่หน้าจัดการ')}</Link>}
+            <form key={q.id} action={startSession}><input type="hidden" name="quiz_id" value={q.id} /><Submit className="btn" style={{ width: '100%' }}>{t('Launch live quiz', 'เริ่มควิซสด')}: {q.title}</Submit></form>))}
+          {quizzes.length === 0 && <BtnLink className="btn ghost sm" href="/admin">{t('Link a quiz to this lecture in Manage', 'ผูกควิซกับบทเรียนนี้ที่หน้าจัดการ')}</BtnLink>}
         </div>)}
     </div>
   )

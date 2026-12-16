@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { serverT } from '@/lib/lang-server'
+import { Submit } from '@/components/Spin'
 
 async function login(fd) {
   'use server'
@@ -19,7 +20,7 @@ export default async function Login({ searchParams }) {
       <form action={login} className="box">
         <input name="email" type="email" placeholder={t('Email', 'อีเมล')} required autoComplete="username" />
         <input name="password" type="password" placeholder={t('Password', 'รหัสผ่าน')} required autoComplete="current-password" />
-        <button className="btn">{t('Sign in', 'เข้าสู่ระบบ')}</button>
+        <Submit className="btn">{t('Sign in', 'เข้าสู่ระบบ')}</Submit>
       </form>
     </div>
   )

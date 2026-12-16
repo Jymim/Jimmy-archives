@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/auth'
 import { adminClient } from '@/lib/supabase/admin'
 import { serverT } from '@/lib/lang-server'
 import { saveLecture, deleteLecture, addItem, deleteItem, moveItem } from '../../actions'
+import { Submit } from '@/components/Spin'
 export const dynamic = 'force-dynamic'
 
 export default async function EditLecture({ params }) {
@@ -35,7 +36,7 @@ export default async function EditLecture({ params }) {
                 <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 0' }}><input type="radio" name="visibility" value={k} defaultChecked={vis === k} style={{ width: 'auto', marginTop: 5 }} /><span><b>{n}</b><br /><span className="mute" style={{ fontSize: '.8rem' }}>{d}</span></span></label>))}
               <div className="row" style={{ gap: 14, marginTop: 6 }}>{[4, 5, 6, 7].map(y => (<label key={y} style={{ flex: '0 0 auto' }}><input type="checkbox" name="years" value={y} defaultChecked={(l.years || []).includes(y)} style={{ width: 'auto' }} /> {y === 7 ? 'Intern' : `${t('Year', 'ปี')} ${y}`}</label>))}</div>
             </fieldset>
-            <button className="btn" style={{ justifySelf: 'start' }}>{t('Save', 'บันทึก')}</button>
+            <Submit className="btn" style={{ justifySelf: 'start' }}>{t('Save', 'บันทึก')}</Submit>
           </form>
           <p><Link href={`/lecture/${l.id}`}>{t('View the student page', 'ดูหน้าที่นักศึกษาเห็น')}</Link></p></div>
         <div className="panelc"><h2>{t('Content', 'เนื้อหา')}</h2>
@@ -43,13 +44,13 @@ export default async function EditLecture({ params }) {
             <form key={it.id} action={deleteItem} className="row card" style={{ margin: '6px 0', boxShadow: 'none', flexWrap: 'nowrap' }}>
               <input type="hidden" name="id" value={it.id} />
               <span style={{ flex: 4 }}><Icon name={it.kind} /> {it.title}<br /><span className="mute" style={{ fontSize: '.75rem', wordBreak: 'break-all' }}>{it.path ? t('Uploaded PDF', 'PDF ที่อัปโหลด') : it.url}</span></span>
-              <button className="btn red sm">{t('Remove', 'ลบ')}</button>
+              <Submit className="btn red sm">{t('Remove', 'ลบ')}</Submit>
             </form>))}
           {(items || []).length > 0 && (others || []).length > 0 && (
             <form action={moveItem} className="row" style={{ margin: '10px 0 0' }}>
               <select name="id" aria-label={t('File to move', 'ไฟล์ที่จะย้าย')}>{(items || []).map(it => <option key={it.id} value={it.id}>{it.title}</option>)}</select>
               <select name="to" defaultValue="" aria-label={t('Move to lecture', 'ย้ายไปบทเรียน')}><option value="" disabled>{t('Move to…', 'ย้ายไป…')}</option>{(others || []).map(o => <option key={o.id} value={o.id}>{o.title}</option>)}</select>
-              <button className="btn ghost"><Icon name="move" />{t('Move', 'ย้าย')}</button>
+              <Submit className="btn ghost"><Icon name="move" />{t('Move', 'ย้าย')}</Submit>
             </form>)}
           <form action={addItem} className="box" style={{ margin: '10px 0 0' }}>
             <input type="hidden" name="lecture_id" value={l.id} />
@@ -59,11 +60,11 @@ export default async function EditLecture({ params }) {
             </div>
             <input name="url" placeholder={t('Paste link', 'วางลิงก์')} />
             <label className="mute" style={{ fontSize: '.85rem' }}>{t('or upload slides as PDF (slides only)', 'หรืออัปโหลดสไลด์เป็น PDF (เฉพาะสไลด์)')}<input type="file" name="pdf" accept="application/pdf" /></label>
-            <button className="btn" style={{ justifySelf: 'start' }}>{t('Add', 'เพิ่ม')}</button>
+            <Submit className="btn" style={{ justifySelf: 'start' }}>{t('Add', 'เพิ่ม')}</Submit>
           </form>
         </div>
       </div>
       <aside><div className="panelc"><h2>{t('Danger zone', 'โซนอันตราย')}</h2>
-        <form action={deleteLecture}><input type="hidden" name="id" value={l.id} /><button className="btn red">{t('Delete this lecture', 'ลบบทเรียนนี้')}</button></form></div></aside>
+        <form action={deleteLecture}><input type="hidden" name="id" value={l.id} /><Submit className="btn red">{t('Delete this lecture', 'ลบบทเรียนนี้')}</Submit></form></div></aside>
     </div></>)
 }

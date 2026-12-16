@@ -4,11 +4,12 @@ import Link from 'next/link'
 import { hostAct, hostState } from '../../quiz-actions'
 import PlayerIcon from '@/components/PlayerIcons'
 import { useT } from '@/components/Lang'
+import { Spin } from '@/components/Spin'
 const COLORS = ['#0f8b8d', '#f08a24', '#3b6fb6', '#8a5cb0']
 
 export default function Host({ sid, pin, url, qr, base }) {
   const t = useT()
-  const [st, setSt] = useState(null), [left, setLeft] = useState(0), [busy, setBusy] = useState(false)
+  const [st, setSt] = useState(null), [left, setLeft] = useState(0), [busy, setBusy] = useState('')
   useEffect(() => { let on = true; const t = async () => { const r = await hostState(sid); if (on) setSt(r) }; t(); const i = setInterval(t, 2000); return () => { on = false; clearInterval(i) } }, [sid])
   const s = st?.session
   useEffect(() => {
@@ -17,7 +18,7 @@ export default function Host({ sid, pin, url, qr, base }) {
     const t = setInterval(() => { const l = Math.max(0, Math.ceil((end - Date.now()) / 1000)); setLeft(l); if (l === 0) { clearInterval(t); hostAct(sid, 'reveal').then(() => hostState(sid).then(setSt)) } }, 250)
     return () => clearInterval(t)
   }, [s?.state, s?.q_index])
-  async function act(a) { setBusy(true); await hostAct(sid, a); setSt(await hostState(sid)); setBusy(false) }
+  async function act(a) { setBusy(a); try { await hostAct(sid, a); setSt(await hostState(sid)) } finally { setBusy('') } }
   if (!s) return <div className="empty">{t('Loading', 'กำลังโหลด')}</div>
   const board = (st.players || []).slice(0, 8)
   return (
@@ -35,7 +36,7 @@ export default function Host({ sid, pin, url, qr, base }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', margin: '20px 0' }}>
               {st.players.map(p => <span key={p.id} className="tag" style={{ background: '#fff', color: '#14161b', fontSize: 16, padding: '6px 12px' }}><PlayerIcon name={p.icon} size={20} />{p.nickname}</span>)}
             </div>
-            <button className="btn" style={{ fontSize: 20, padding: '12px 28px' }} disabled={busy || !st.players.length} onClick={() => act('next')}>{t('Start', 'เริ่ม')}</button>
+            <button className="btn" style={{ fontSize: 20, padding: '12px 28px' }} disabled={!!busy || !st.players.length} onClick={() => act('next')}>{busy === 'next' && <Spin />}{t('Start', 'เริ่ม')}</button>
           </div>)}
         {(s.state === 'question' || s.state === 'reveal') && (
           <div>
@@ -51,8 +52,8 @@ export default function Host({ sid, pin, url, qr, base }) {
             </div>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span>{t('Answered', 'ตอบแล้ว')} <b>{st.answered} / {st.players.length}</b> {t('players', 'คน')}</span>
-              {s.state === 'question' ? <span style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}><button className="btn ghost" onClick={() => act('skip')} disabled={busy}>{t('Skip question', 'ข้ามข้อนี้')}</button><button className="btn" onClick={() => act('reveal')} disabled={busy}>{t('Show answer', 'เฉลย (ปิดรับคำตอบ)')}</button></span>
-                : <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('next')} disabled={busy}>{s.q_index + 1 >= s.q_total ? t('Final results', 'ดูผลสุดท้าย') : t('Next question', 'ข้อถัดไป')}</button>}
+              {s.state === 'question' ? <span style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}><button className="btn ghost" onClick={() => act('skip')} disabled={!!busy}>{busy === 'skip' && <Spin />}{t('Skip question', 'ข้ามข้อนี้')}</button><button className="btn" onClick={() => act('reveal')} disabled={!!busy}>{busy === 'reveal' && <Spin />}{t('Show answer', 'เฉลย (ปิดรับคำตอบ)')}</button></span>
+                : <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('next')} disabled={!!busy}>{busy === 'next' && <Spin />}{s.q_index + 1 >= s.q_total ? t('Final results', 'ดูผลสุดท้าย') : t('Next question', 'ข้อถัดไป')}</button>}
             </div>
             {s.state === 'reveal' && <Board list={board} />}
           </div>)}
