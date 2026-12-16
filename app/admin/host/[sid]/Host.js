@@ -1,0 +1,68 @@
+'use client'
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { hostAct, hostState } from '../../quiz-actions'
+import PlayerIcon from '@/components/PlayerIcons'
+const COLORS = ['#0f8b8d', '#f08a24', '#3b6fb6', '#8a5cb0']
+
+export default function Host({ sid, pin, url, qr, base }) {
+  const [st, setSt] = useState(null), [left, setLeft] = useState(0), [busy, setBusy] = useState(false)
+  useEffect(() => { let on = true; const t = async () => { const r = await hostState(sid); if (on) setSt(r) }; t(); const i = setInterval(t, 2000); return () => { on = false; clearInterval(i) } }, [sid])
+  const s = st?.session
+  useEffect(() => {
+    if (s?.state !== 'question') return
+    const end = new Date(s.q_started_at).getTime() + s.current.seconds * 1000
+    const t = setInterval(() => { const l = Math.max(0, Math.ceil((end - Date.now()) / 1000)); setLeft(l); if (l === 0) { clearInterval(t); hostAct(sid, 'reveal').then(() => hostState(sid).then(setSt)) } }, 250)
+    return () => clearInterval(t)
+  }, [s?.state, s?.q_index])
+  async function act(a) { setBusy(true); await hostAct(sid, a); setSt(await hostState(sid)); setBusy(false) }
+  if (!s) return <div className="wrap"><div className="empty">Loading</div></div>
+  const board = (st.players || []).slice(0, 8)
+  return (
+    <div style={{ minHeight: '100vh', background: '#0b3d3f', color: '#fff', padding: 24 }}>
+      <div className="row" style={{ justifyContent: 'space-between', maxWidth: 1100, margin: 'auto' }}>
+        <Link href="/admin" style={{ color: '#9fd', flex: '0 0 auto' }}>Exit</Link>
+        <span style={{ flex: '0 0 auto' }}>{st.players.length} players</span>
+      </div>
+      <div style={{ maxWidth: 1100, margin: 'auto' }}>
+        {s.state === 'lobby' && (
+          <div style={{ textAlign: 'center' }}>
+            <h1 style={{ fontSize: 28 }}>Join at {url.replace(/\/join.*/, '').replace(/^https?:\/\//, '')}/join</h1>
+            <div style={{ fontSize: 72, fontWeight: 800, letterSpacing: 8, color: 'var(--orange)' }}>{pin}</div>
+            <img src={qr} alt="QR code to join" width={300} height={300} style={{ background: '#fff', padding: 8, borderRadius: 12 }} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', margin: '20px 0' }}>
+              {st.players.map(p => <span key={p.id} className="tag" style={{ background: '#fff', color: '#0b3d3f', fontSize: 16, padding: '6px 12px' }}><PlayerIcon name={p.icon} size={20} />{p.nickname}</span>)}
+            </div>
+            <button className="btn" style={{ fontSize: 20, padding: '12px 28px' }} disabled={busy || !st.players.length} onClick={() => act('next')}>Start</button>
+          </div>)}
+        {(s.state === 'question' || s.state === 'reveal') && (
+          <div>
+            <div className="row" style={{ justifyContent: 'space-between' }}><b>Question {s.q_index + 1} / {s.q_total}</b><b style={{ fontSize: 32, flex: '0 0 auto' }}>{s.state === 'question' ? left : ''}</b></div>
+            <h1 style={{ fontSize: 34 }}>{s.current.text}</h1>
+            {s.current.image && <img src={`${base}/storage/v1/object/public/ja-quiz/${s.current.image}`} alt="" style={{ maxHeight: 260, borderRadius: 12 }} />}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, margin: '16px 0' }}>
+              {s.current.choices.map((c, i) => {
+                const rev = s.state === 'reveal'; const right = rev && s.reveal?.correct === i
+                return (<div key={i} style={{ background: COLORS[i], opacity: rev && !right ? .35 : 1, outline: right ? '5px solid #fff' : 'none', borderRadius: 12, padding: 18, fontSize: 24, minHeight: 90 }}>
+                  {c}{rev && <span style={{ float: 'right' }}>{st.dist[i]}</span>}</div>)
+              })}
+            </div>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span>{st.answered} / {st.players.length} answered</span>
+              {s.state === 'question' ? <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('reveal')} disabled={busy}>Show answer</button>
+                : <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => act('next')} disabled={busy}>{s.q_index + 1 >= s.q_total ? 'Final results' : 'Next question'}</button>}
+            </div>
+            {s.state === 'reveal' && <Board list={board} />}
+          </div>)}
+        {s.state === 'ended' && (
+          <div style={{ textAlign: 'center' }}><h1>Final results</h1><Board list={st.players.slice(0, 10)} />
+            <p><a className="btn" href={`/admin/export/${sid}`}>Download Excel</a></p></div>)}
+      </div>
+    </div>)
+}
+function Board({ list }) {
+  return (<div style={{ margin: '20px auto', maxWidth: 560, textAlign: 'left' }}>
+    {list.map((p, i) => (<div key={p.id} className="row" style={{ background: i === 0 ? 'var(--orange)' : '#12595c', borderRadius: 10, padding: '8px 14px', margin: '6px 0', flexWrap: 'nowrap' }}>
+      <b style={{ flex: '0 0 28px' }}>{i + 1}</b><PlayerIcon name={p.icon} size={22} /><span style={{ flex: 4 }}>{p.nickname}</span><b style={{ flex: '0 0 auto' }}>{p.score}</b></div>))}
+  </div>)
+}

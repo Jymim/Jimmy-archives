@@ -1,0 +1,34 @@
+'use client'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { joinSession } from '../quiz-actions'
+import PlayerIcon, { ICONS } from '@/components/PlayerIcons'
+
+export default function JoinForm({ pin: p0 }) {
+  const [pin, setPin] = useState(p0), [nick, setNick] = useState(''), [icon, setIcon] = useState('star'), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const router = useRouter()
+  async function go(e) {
+    e.preventDefault(); setBusy(true); setErr('')
+    const r = await joinSession(pin, nick, icon)
+    if (r.error) { setErr(r.error); setBusy(false); return }
+    try { localStorage.setItem('ja-player-' + r.sessionId, r.playerId) } catch {}
+    router.push('/play/' + r.sessionId)
+  }
+  return (
+    <form onSubmit={go} className="box">
+      {err && <div className="err">{err}</div>}
+      <input value={pin} onChange={e => setPin(e.target.value)} inputMode="numeric" placeholder="Game PIN" required />
+      <input value={nick} onChange={e => setNick(e.target.value)} placeholder="Nickname" maxLength={20} required />
+      <div className="mute" style={{ fontSize: 13 }}>Pick your icon</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: 8 }}>
+        {Object.keys(ICONS).map(k => (
+          <button type="button" key={k} onClick={() => setIcon(k)} aria-label={k}
+            style={{ padding: 8, borderRadius: 10, border: '2px solid ' + (icon === k ? 'var(--orange)' : 'var(--line)'), background: icon === k ? '#fff4e6' : '#fff', color: 'var(--teal-d)', cursor: 'pointer' }}>
+            <PlayerIcon name={k} />
+          </button>
+        ))}
+      </div>
+      <button className="btn" disabled={busy}>{busy ? 'Joining' : 'Join'}</button>
+    </form>
+  )
+}
