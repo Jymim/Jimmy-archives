@@ -40,6 +40,7 @@ const P = {
   signout: <path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 8l-4 4 4 4M6 12h10" />,
   offline: <><path d="M12 4v10M8 10l4 4 4-4" /><rect x="4" y="17" width="16" height="3" rx="1" /></>,
   book: <><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z" /><path d="M4 21V5M8 7h7" /></>,
+  search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
   pause: <path d="M8 5v14M16 5v14" />,
 }
 export default function Icon({ name, size }) {

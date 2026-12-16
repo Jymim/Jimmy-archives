@@ -6,6 +6,8 @@ import Icon from '../Icon'
 import { Spin } from '../Spin'
 import { useT } from '../Lang'
 import Presenter from './Presenter'
+import FileTree from './FileTree'
+import { TYPE_ICON } from '../Icon'
 import { HostCard, Projector } from './Host'
 import { allItems, col, ref, getDoc, onSnapshot, PRESENTABLE } from '@/lib/db'
 import { useLive, useHost, activateQuiz } from '@/lib/game'
@@ -13,10 +15,11 @@ import { toast } from '@/lib/toast'
 
 export default function LiveAdmin() {
   const t = useT(), sp = useSearchParams(), router = useRouter()
-  const [lecs, setLecs] = useState(null), [quizzes, setQuizzes] = useState([]), [proj, setProj] = useState(false), [busy, setBusy] = useState('')
+  const [items, setItems] = useState(null), [flash, setFlash] = useState(0), [quizzes, setQuizzes] = useState([]), [proj, setProj] = useState(false), [busy, setBusy] = useState('')
   const live = useLive()
-  const quizRef = useRef(null)
-  useEffect(() => { allItems(true).then(a => setLecs(a.filter(x => PRESENTABLE.includes(x.type)).sort((x, y) => x.name.localeCompare(y.name, 'th')))).catch(() => setLecs([])) }, [])
+  const quizRef = useRef(null), presRef = useRef(null)
+  useEffect(() => { allItems(true).then(setItems).catch(() => setItems([])) }, [])
+  const lecs = items && items.filter(x => PRESENTABLE.includes(x.type))
   useEffect(() => onSnapshot(col('quizzes'), s => setQuizzes(s.docs.map(d => ({ id: d.id, ...d.data() })))), [])
   // which lecture: ?lec=…, or the lecture of ?quiz=…, or of the quiz that is live now
   const wantQuiz = sp.get('quiz') && quizzes.find(q => q.id === sp.get('quiz'))
@@ -26,6 +29,8 @@ export default function LiveAdmin() {
   const h = useHost(live?.gameId, liveQuiz)
   const mine = quizzes.filter(q => q.lec === lecId), alone = quizzes.filter(q => !q.lec)
   useEffect(() => { if (wantQuiz) quizRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [wantQuiz?.id]) // eslint-disable-line
+  useEffect(() => { const el = presRef.current; if (!flash || !el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); el.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [flash, lec?.id]) // eslint-disable-line
+  const pick = it => { router.replace(`/live?lec=${it.id}`, { scroll: false }); setFlash(Date.now()) }
   async function activate(q) {
     if (!q.qs?.length) return toast(t('This quiz has no questions', 'quiz นี้ยังไม่มีคำถาม'))
     setBusy(q.id)
@@ -38,14 +43,17 @@ export default function LiveAdmin() {
         : <button className="btn sm primary" onClick={() => activate(q)} disabled={!!busy}>{busy === q.id && <Spin />}{t('Activate', 'เปิดใช้งาน')}</button>}</div>)
   return (<>
     <div className="pghead"><h1>{t('Live lecture & quiz', 'Live lecture และ quiz')}</h1></div>
-    <div className="card">
-      <div className="field" style={{ marginBottom: lec ? 10 : 0 }}><label htmlFor="lec">{t('Lecture to present', 'เลือก lecture ที่จะสอน')}</label>
-        <select id="lec" value={lecId} onChange={e => router.replace(e.target.value ? `/live?lec=${e.target.value}` : '/live')} disabled={!lecs}>
-          <option value="">{lecs ? t('Choose a lecture (PDF, Google Slides, Canva)', 'เลือก lecture (PDF, Google Slides, Canva)') : t('Loading…', 'กำลังโหลด…')}</option>
-          {(lecs || []).map(l => <option key={l.id} value={l.id}>{l.name}{l.zone === 'private' ? ' (private)' : ''}</option>)}</select></div>
-      {lec ? <Presenter key={lec.id} item={lec} onQuiz={() => (h.G ? setProj(true) : quizRef.current?.scrollIntoView({ behavior: 'smooth' }))} />
-        : lecs && !lecs.length ? <div className="hint" style={{ marginTop: 8 }}>{t('Upload a PDF or add a Google Slides / Canva link in the File manager first.', 'อัปโหลด PDF หรือเพิ่มลิงก์ Google Slides / Canva ที่หน้าคลังไฟล์ก่อน')}</div> : null}
+    <div className="card"><h3>{t('Lecture to present', 'เลือก lecture ที่จะสอน')}</h3>
+      <FileTree items={items} selId={lec?.id} onPick={pick} />
+      {lecs && !lecs.length && <div className="hint" style={{ marginTop: 8 }}>{t('Upload a PDF or add a Google Slides / Canva link in the File manager first.', 'อัปโหลด PDF หรือเพิ่มลิงก์ Google Slides / Canva ที่หน้าคลังไฟล์ก่อน')}</div>}
     </div>
+    {lec && <div ref={presRef} className="card" style={{ scrollMarginTop: 70 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+        <span className={'fi ' + lec.type} style={{ width: 36, height: 36 }}><Icon name={TYPE_ICON[lec.type] || 'file'} /></span>
+        <b style={{ flex: 1, wordBreak: 'break-word' }}>{lec.name}{lec.zone === 'private' && <span className="badge mut" style={{ marginLeft: 6 }}><Icon name="lock" />Private</span>}</b>
+        <button className="icb" onClick={() => { router.replace('/live', { scroll: false }); setFlash(0) }} aria-label={t('Close', 'ปิด')}><Icon name="x" /></button></div>
+      <Presenter key={lec.id} item={lec} onQuiz={() => (h.G ? setProj(true) : quizRef.current?.scrollIntoView({ behavior: 'smooth' }))} />
+    </div>}
     <div ref={quizRef} />
     {h.G && h.G.phase !== 'closed' && <HostCard h={h} quiz={liveQuiz} onProjector={() => setProj(true)} />}
     {lec && <><div className="sec"><b>{t('Quiz for this lecture', 'Quiz ของ lecture นี้')}</b><span>{t('Right below the slides', 'เลื่อนลงมาจากสไลด์ได้เลย')}</span></div>

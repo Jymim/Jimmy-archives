@@ -8,12 +8,13 @@
     "start": "next start"
   },
   "dependencies": {
+    "firebase": "^11.10.0",
     "next": "^15.1.0",
+    "pdfjs-dist": "4.10.38",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "write-excel-file": "^4.1.17",
-    "firebase": "^11.10.0",
-    "pdfjs-dist": "4.10.38"
+    "read-excel-file": "^9.3.29",
+    "write-excel-file": "^4.1.17"
   }
 }
