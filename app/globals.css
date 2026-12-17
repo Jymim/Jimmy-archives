@@ -374,3 +374,9 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .wscropbox img{display:block;max-width:100%;max-height:55vh;pointer-events:none;-webkit-user-drag:none}
 .wscropf{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px #000a;cursor:move;touch-action:none}
 .wscropf .wsh{border-color:#fff;background:var(--th)}
+
+/* worksheet: write in another app */
+.wsalt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:8px}
+.wsalt>span{flex:1;min-width:160px;font-size:.88rem;color:var(--mut)}
+.wsup{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;margin-bottom:12px}.wsup>.ico{flex:none;color:var(--th)}
+.wsup b{display:block;word-break:break-word;line-height:1.25}.wsup small{color:var(--mut);font-size:.8rem}

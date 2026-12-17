@@ -17,7 +17,8 @@ const INK = 1000 // writing layer width in pixels, every page
 const FONT = '"Sarabun", system-ui, sans-serif'
 const COLORS = ['#1f2937', '#2563eb', '#dc2626', '#eab308']
 const NAME = 'ja_ws_name'
-const MAXB = 4_300_000
+const MAXB = 4_300_000 // bigger files go straight into Drive (api/worksheet/upload)
+const BIGB = 50_000_000
 const MINP = 40 // smallest picture side, writing-layer pixels
 const ZMAX = 2.5
 const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})` }
@@ -62,8 +63,8 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
   const t = useT()
   const [pdf, setPdf] = useState(null), [err, setErr] = useState(''), [tool, setTool] = useState('pen'), [col, setCol] = useState(COLORS[0]), [zoom, setZoom] = useState(1)
   const [width, setWidth] = useState(0), [dims, setDims] = useState([]), [count, setCount] = useState(0), [send, setSend] = useState(null), [txt, setTxt] = useState(null)
-  const [sel, setSel] = useState(null), [crop, setCrop] = useState(null), [, bump] = useState(0)
-  const src = useRef(null), ops = useRef([]), imgs = useRef([]), hist = useRef([]), inks = useRef([]), bases = useRef([]), pages = useRef([]), wrap = useRef(null), scroller = useRef(null), imgIn = useRef(null), txIn = useRef(null), g = useRef(null)
+  const [sel, setSel] = useState(null), [crop, setCrop] = useState(null), [, bump] = useState(0), [upFile, setUpFile] = useState(null)
+  const src = useRef(null), ops = useRef([]), imgs = useRef([]), hist = useRef([]), inks = useRef([]), bases = useRef([]), pages = useRef([]), wrap = useRef(null), scroller = useRef(null), imgIn = useRef(null), pdfIn = useRef(null), txIn = useRef(null), g = useRef(null)
   const st = useRef({}); st.current = { tool, col }
   const zr = useRef(1); zr.current = zoom
   const pz = useRef(null) // two-finger pinch / scroll in progress: the point of the page under the fingers stays under them
@@ -265,6 +266,16 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
     im.src = URL.createObjectURL(f)
   }
 
+  // a PDF written in another app (GoodNotes, Notability…) to send instead
+  async function pickPdf(e) {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    const head = new Uint8Array(await f.slice(0, 5).arrayBuffer())
+    if (String.fromCharCode(...head) !== '%PDF-') return toast(t('Please choose a PDF file', 'กรุณาเลือกไฟล์ PDF'))
+    if (f.size > BIGB) return toast(t('The file is over 50 MB. Export it smaller and try again.', 'ไฟล์ใหญ่เกิน 50 MB ลอง export ให้เล็กลงแล้วส่งใหม่'))
+    setUpFile(f); setSend({ step: 'form' })
+  }
+
   // pictures, then the writing on top → onto a copy of the PDF
   async function build() {
     const { PDFDocument, degrees } = await import('pdf-lib')
@@ -296,6 +307,12 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
   const tools = [['pen', 'pen', t('Pen', 'ปากกา')], ['hl', 'hl', t('Highlighter', 'ไฮไลต์')], ['text', 'text', t('Type text', 'พิมพ์ข้อความ')], ['img', 'image', t('Pictures', 'รูปภาพ')], ['er', 'eraser', t('Eraser', 'ยางลบ')], ['hand', 'hand', t('Scroll', 'เลื่อนหน้า')]]
   const sc = Math.round((width || 1) * zoom) / INK
   return (<>
+    <div className="wsalt">
+      <span>{t('Rather write in GoodNotes or another app?', 'อยากเขียนในแอปอื่น เช่น GoodNotes?')}</span>
+      <a className="btn sm" href={`/api/worksheet/source?ws=${ws.id}&f=${fi}&dl=1`} download><Icon name="download" />{t('Download PDF', 'ดาวน์โหลด PDF')}</a>
+      <button className="btn sm" onClick={() => pdfIn.current.click()}><Icon name="upload" />{t('Upload written PDF', 'อัปโหลดไฟล์ที่เขียนแล้ว')}</button>
+      <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={pickPdf} />
+    </div>
     <div className="wstools">
       {tools.map(([k, ic, l]) => <button key={k} className={tool === k ? 'on' : ''} aria-label={l} title={l} aria-pressed={tool === k}
         onClick={() => { if (k === 'img' && !hasPics) return imgIn.current.click(); setTool(k); if (k === 'hl' && col === COLORS[0]) setCol(COLORS[3]); if (k === 'text') toast(t('Tap on the worksheet to type', 'แตะบนใบงานเพื่อพิมพ์')) }}><Icon name={ic} /></button>)}
@@ -340,10 +357,10 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
         <button onClick={deleteSel} disabled={!sel} className="del"><Icon name="trash" /><span>{t('Delete', 'ลบ')}</span></button>
         <button onClick={() => setTool('pen')}><Icon name="check" /><span>{t('Done', 'เสร็จ')}</span></button>
       </div>}
-      <button className="btn primary block" onClick={() => { setSel(null); setSend({ step: 'form' }) }}><Icon name="send" />{t('Save and send', 'บันทึกและส่ง')}</button>
+      <button className="btn primary block" onClick={() => { setSel(null); setUpFile(null); setSend({ step: 'form' }) }}><Icon name="send" />{t('Save and send', 'บันทึกและส่ง')}</button>
     </div>
     {crop && findImg(crop.i, crop.id) && <CropSheet o={findImg(crop.i, crop.id)} onApply={applyCrop} onClose={() => setCrop(null)} />}
-    {send && <SendSheet ws={ws} fi={fi} base={base} build={build} count={written ? 1 : 0} onClose={() => setSend(null)} onFresh={() => { clearAll(); setSend(null) }} onSent={onSent} />}
+    {send && <SendSheet ws={ws} fi={fi} base={base} build={build} file={upFile} count={written ? 1 : 0} onClose={() => { setSend(null); setUpFile(null) }} onFresh={() => { clearAll(); setSend(null); setUpFile(null) }} onSent={onSent} />}
   </>)
 }
 
@@ -389,23 +406,55 @@ function CropSheet({ o, onApply, onClose }) {
   </Sheet>
 }
 
-function SendSheet({ ws, fi, base, build, count, onClose, onFresh, onSent }) {
+// small files: through this app's server. Big ones: the server gets a one-time Drive address and the phone sends straight there.
+function putToDrive(url, blob, onPct) {
+  return new Promise(res => {
+    const x = new XMLHttpRequest(); let all = false
+    x.open('PUT', url); x.setRequestHeader('Content-Type', 'application/pdf')
+    x.upload.onprogress = e => { if (e.lengthComputable) { onPct(Math.round(e.loaded / e.total * 100)); if (e.loaded >= e.total) all = true } }
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText) } catch {} res({ ok: x.status >= 200 && x.status < 300, status: x.status, j, all: true }) }
+    x.onerror = () => res({ ok: false, status: 0, all })
+    x.send(blob)
+  })
+}
+async function sendBlob({ ws, fi, name, kind, blob, onPct, t }) {
+  const fail = r => new Error(r.status === 410 ? t('The teacher has closed this worksheet.', 'อาจารย์ปิดรับใบงานนี้แล้ว') : r.status === 413 ? t('The file is too big to send (over 50 MB).', 'ไฟล์ใหญ่เกินจะส่งได้ (เกิน 50 MB)') : t('Could not send. Try again.', 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง'))
+  if (blob.size <= MAXB) {
+    const fd = new FormData(); fd.append('ws', ws.id); fd.append('f', String(fi)); fd.append('name', name); fd.append('kind', kind); fd.append('file', blob, 'sheet.pdf')
+    const r = await fetch('/api/worksheet/submit', { method: 'POST', body: fd })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw fail(r)
+    return j.name
+  }
+  if (blob.size > BIGB) throw fail({ status: 413 })
+  const r = await fetch('/api/worksheet/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ws: ws.id, f: fi, name, kind, size: blob.size }) })
+  const s = await r.json().catch(() => ({}))
+  if (!r.ok || !s.url) throw fail(r)
+  onPct(0)
+  const u = await putToDrive(s.url, blob, onPct)
+  if (u.ok) return u.j.name || s.name
+  // the phone may not be allowed to read Drive's reply even when the file arrived: ask this server
+  if (u.all) for (let k = 0; k < 3; k++) {
+    await new Promise(z => setTimeout(z, 1500))
+    const c = await fetch(`/api/worksheet/upload?ws=${encodeURIComponent(ws.id)}&name=${encodeURIComponent(s.name)}`)
+    if (c.ok) return (await c.json()).name
+  }
+  throw fail({ status: 0 })
+}
+
+function SendSheet({ ws, fi, base, build, file, count, onClose, onFresh, onSent }) {
   const t = useT()
-  const [kind, setKind] = useState(ws.mode === 'person' ? 'person' : 'group'), [name, setName] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null)
+  const [kind, setKind] = useState(ws.mode === 'person' ? 'person' : 'group'), [name, setName] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null), [pct, setPct] = useState(null)
   useEffect(() => { try { const s = JSON.parse(localStorage.getItem(NAME) || 'null'); if (s?.name) { setName(s.name); if (ws.mode === 'both' && s.kind) setKind(s.kind) } } catch {} }, []) // eslint-disable-line
   async function go() {
     if (!name.trim()) return setErr(kind === 'group' ? t('Type the group name', 'กรอกชื่อกลุ่มก่อน') : t('Type your name', 'กรอกชื่อก่อน'))
-    setBusy(true); setErr('')
+    setBusy(true); setErr(''); setPct(null)
     try {
-      const blob = await build()
-      if (blob.size > MAXB) throw new Error(t('The file is too big to send. Remove some pictures and try again.', 'ไฟล์ใหญ่เกินจะส่งได้ ลองลบรูปที่ใส่ออกบ้างแล้วส่งใหม่'))
-      const fd = new FormData(); fd.append('ws', ws.id); fd.append('f', String(fi)); fd.append('name', name.trim()); fd.append('kind', kind); fd.append('file', blob, 'sheet.pdf')
-      const r = await fetch('/api/worksheet/submit', { method: 'POST', body: fd })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(r.status === 410 ? t('The teacher has closed this worksheet.', 'อาจารย์ปิดรับใบงานนี้แล้ว') : r.status === 413 ? t('The file is too big to send.', 'ไฟล์ใหญ่เกินจะส่งได้') : t('Could not send. Try again.', 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง'))
+      const blob = file || await build()
+      const sent = await sendBlob({ ws, fi, name: name.trim(), kind, blob, onPct: setPct, t })
       try { localStorage.setItem(NAME, JSON.stringify({ name: name.trim(), kind })) } catch {}
-      setDone(j.name); onSent && onSent()
-    } catch (e) { setErr(e.message) } finally { setBusy(false) }
+      setDone(sent); onSent && onSent()
+    } catch (e) { setErr(e.message) } finally { setBusy(false); setPct(null) }
   }
   if (done) return <Sheet title={t('Sent', 'ส่งแล้ว')} onClose={onClose}>
     <div className="wsdone"><span className="ok"><Icon name="check" size={30} /></span><div className="wsfn">{done}</div>
@@ -413,13 +462,14 @@ function SendSheet({ ws, fi, base, build, count, onClose, onFresh, onSent }) {
     <div className="row2" style={{ marginTop: 12 }}><button className="btn" onClick={onClose}>{t('Keep editing', 'แก้ต่อแล้วส่งอีก')}</button><button className="btn primary" onClick={onFresh}>{t('Start a fresh sheet', 'เริ่มใบใหม่')}</button></div>
   </Sheet>
   return <Sheet title={t('Send worksheet', 'ส่งใบงาน')} onClose={() => !busy && onClose()}>
-    {!count && <div className="warn" style={{ marginBottom: 10 }}>{t('Nothing written yet. Send anyway?', 'ยังไม่ได้เขียนอะไรเลย จะส่งเลยไหม')}</div>}
+    {file && <div className="wsup"><Icon name="file" /><div><b>{file.name}</b><small>{(file.size / 1048576).toFixed(1)} MB · {t('written in another app', 'ไฟล์ที่เขียนจากแอปอื่น')}</small></div></div>}
+    {!file && !count && <div className="warn" style={{ marginBottom: 10 }}>{t('Nothing written yet. Send anyway?', 'ยังไม่ได้เขียนอะไรเลย จะส่งเลยไหม')}</div>}
     {ws.mode === 'both' && <div className="field"><label>{t('Sending as', 'ส่งในนาม')}</label>
       <div className="seg">{[['group', t('Group', 'กลุ่ม')], ['person', t('Individual', 'รายคน')]].map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div></div>}
     <div className="field"><label htmlFor="wsname">{kind === 'group' ? t('Group name', 'ชื่อกลุ่ม') : t('Your name', 'ชื่อของคุณ')}</label>
       <input id="wsname" maxLength={40} value={name} onChange={e => setName(e.target.value)} placeholder={kind === 'group' ? t('e.g. Group 3', 'เช่น กลุ่ม 3') : t('e.g. Fern', 'เช่น สมหญิง')} onKeyDown={e => e.key === 'Enter' && go()} /></div>
     <div className="field"><label>{t('File name', 'ชื่อไฟล์ที่จะบันทึก')}</label><div className="wsfn">{fileNameFor(base, name)}</div></div>
     {err && <div className="err">{err}</div>}
-    <button className="btn primary block" onClick={go} disabled={busy}>{busy ? <Spin /> : <Icon name="send" />}{busy ? t('Sending…', 'กำลังส่ง…') : t('Send', 'ส่ง')}</button>
+    <button className="btn primary block" onClick={go} disabled={busy}>{busy ? <Spin /> : <Icon name="send" />}{busy ? t('Sending…', 'กำลังส่ง…') + (pct != null ? ` ${pct}%` : '') : t('Send', 'ส่ง')}</button>
   </Sheet>
 }
