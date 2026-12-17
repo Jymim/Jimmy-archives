@@ -14,6 +14,9 @@ service cloud.firestore {
     }
     match /config/live { allow read: if true; allow write: if isAdmin(); }
     match /config/drive { allow read, write: if isAdmin(); }
+    match /config/worksheet { allow read: if true; allow write: if isAdmin(); }
+    // worksheets: students read the open one; uploads go through the server (ticket is sealed, only the server can read it)
+    match /worksheets/{id} { allow read: if true; allow write: if isAdmin(); }
 
     match /items/{id} { allow read: if resource.data.zone == 'public' || isAdmin(); allow write: if isAdmin(); }
     match /videos/{id} { allow read: if resource.data.vis == 'public' || isAdmin(); allow write: if isAdmin(); }

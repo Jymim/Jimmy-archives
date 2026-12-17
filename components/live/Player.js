@@ -2,6 +2,7 @@
 // A student's phone: nickname → live selfie (or initials) → answer with the four shapes → right / wrong and points.
 // Rankings are shown only on the projector.
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { doc, onSnapshot } from 'firebase/firestore'
 import Icon from '../Icon'
 import Avatar from '../Avatar'
@@ -35,6 +36,7 @@ function Camera({ onShot, onSkip }) {
 
 export default function Player() {
   const t = useT(), live = useLive()
+  const wsCfg = useDocLive(['config', 'worksheet'])
   const gid = live?.gameId
   const G = useDocLive(gid ? ['games', gid] : null)
   const [uid, setUid] = useState(null), [step, setStep] = useState('nick'), [nick, setNick] = useState(''), [photo, setPhoto] = useState(null)
@@ -44,7 +46,8 @@ export default function Player() {
   useEffect(() => { if (G?.phase !== 'q') return; const h = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(h) }, [G?.phase])
   useEffect(() => { setSent({}); setStep('nick'); setPhoto(null) }, [gid])
 
-  const head = <div className="pghead"><h1>Live quiz</h1></div>
+  const head = <><div className="pghead"><h1>Live quiz</h1></div>
+    {wsCfg?.wsId && <Link href={`/sheet?ws=${wsCfg.wsId}`} className="btn primary block" style={{ marginBottom: 12 }}><Icon name="sheet" />{t('A worksheet is open, tap to open it', 'มีใบงานเปิดรับอยู่ แตะเพื่อเปิด')}</Link>}</>
   if (live === undefined || (gid && G === undefined)) return <>{head}<div className="pageload"><span className="spin" /></div></>
   if (!gid || !G || G.phase === 'closed') return (<>{head}
     <div className="card wait"><img src="/logo-full.png" alt="" style={{ width: 'min(260px,70%)', animation: 'bob 2.4s ease-in-out infinite alternate' }} />

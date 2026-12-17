@@ -44,6 +44,17 @@ const P = {
   book: <><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z" /><path d="M4 21V5M8 7h7" /></>,
   search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
   pause: <path d="M8 5v14M16 5v14" />,
+  pen: <><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 6l3 3" /></>,
+  hl: <><path d="M9 15l-3 3h6l1-1M9 15l8-8 3 3-8 8z" /><path d="M4 21h16" /></>,
+  text: <path d="M5 6V4h14v2M12 4v16M9 20h6" />,
+  eraser: <path d="M7 20h12M5 15l9-9 5 5-7 7H8z" />,
+  undo: <><path d="M9 7L4 12l5 5" /><path d="M4 12h11a5 5 0 010 10h-2" /></>,
+  hand: <path d="M8 13V5.5a1.5 1.5 0 013 0V12M11 11V4.5a1.5 1.5 0 013 0V12M14 11.5V6a1.5 1.5 0 013 0v8c0 4-2.5 7-6.5 7-2.7 0-4.4-1.2-5.6-3.3L3.4 14a1.5 1.5 0 012.6-1.5L8 15" />,
+  send: <path d="M4 12l16-8-6 16-3-7z" />,
+  zin: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4M8 11h6M11 8v6" /></>,
+  zout: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4M8 11h6" /></>,
+  sheet: <><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
 }
 export default function Icon({ name, size }) {
   return <svg className="ico" viewBox="0 0 24 24" aria-hidden="true" style={size ? { width: size, height: size } : undefined}>{P[name]}</svg>

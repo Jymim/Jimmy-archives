@@ -293,3 +293,34 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 @keyframes lglow{0%,100%{box-shadow:0 4px 14px rgba(255,77,77,.15)}50%{box-shadow:0 6px 26px rgba(255,77,77,.45)}}
 @keyframes lnudge{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){.livecard,.livecard::after,.livecard .ldot::before,.livecard .ldot::after,.livecard .lgo{animation:none}}
+/* worksheets (ใบงาน) */
+.wsopen{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.wsqr{border-radius:14px;padding:0;cursor:zoom-in}
+.wscount{margin-top:6px;color:var(--mut)}.wscount b{font-size:2rem;color:var(--ink);line-height:1}
+.wsgh{display:flex;align-items:center;gap:8px;margin:16px 0 10px}.wsgh b{flex:1}.wsgh small{color:var(--mut);font-weight:400;word-break:break-word}
+.wsgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.wsth{border:1px solid var(--line);border-radius:12px;padding:6px;text-align:left;background:var(--card);min-width:0}
+.wsth b{display:block;font-size:.9rem;margin-top:6px;overflow-wrap:anywhere;line-height:1.3}.wsth small{color:var(--mut);font-size:.78rem}
+.wsth-img{aspect-ratio:1/1.41;border-radius:8px;background:#fff;overflow:hidden;display:grid;place-items:center;color:var(--mut);border:1px solid var(--line)}
+.wsth-img canvas{width:100%!important;height:auto!important;display:block;align-self:start}
+.wsv{position:fixed;inset:0;z-index:120;background:#14161c;color:#eee;display:flex;flex-direction:column}
+.wsvbar{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;flex-wrap:wrap;background:#1d2028}
+.wsvbar button{min-width:44px;height:44px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#cfd4de;padding:0 8px;font-weight:600}
+.wsvbar button.on{background:#ffffff26;color:#fff}.wsvbar button.warn{background:#b91c1c;color:#fff}.wsvbar button:disabled{opacity:.4}
+.wsvbar .sp{flex:1}.wsvt{min-width:0;padding:0 4px}.wsvt b{display:block;overflow-wrap:anywhere;line-height:1.2}.wsvt small{color:#9aa1ae}
+.dot{width:22px;height:22px;border-radius:50%;display:block;box-shadow:0 0 0 2px #fff inset,0 0 0 1px #0003}
+.wsvstage{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px}
+.wsvpage{position:relative;background:#fff;flex:none;box-shadow:0 4px 20px #0006}
+.wsvpage canvas{display:block}.wsvpage .ink,.wspage .ink{position:absolute;inset:0;width:100%!important;height:100%!important}
+.wsvpage .ink{touch-action:none;cursor:crosshair}
+.wstools{position:sticky;top:0;z-index:5;display:flex;gap:4px;overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:8px}
+.wstools button{flex:none;width:44px;height:44px;border-radius:11px;display:grid;place-items:center;color:var(--mut)}
+.wstools button.on{background:var(--soft);color:var(--th);box-shadow:0 0 0 1.5px var(--th) inset}.wstools button:disabled{opacity:.4}
+.wstools .sep{flex:none;width:1px;background:var(--line);margin:6px 2px}
+.wspaper{overflow-x:auto;background:color-mix(in srgb,var(--mut) 14%,transparent);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:10px}
+.wspage{position:relative;background:#fff;flex:none;box-shadow:0 2px 8px #0002}
+.wspage>canvas:first-child{position:absolute;inset:0;width:100%!important;height:100%!important}
+.wstx{position:fixed;left:-9999px;top:0;opacity:0;z-index:30;font-size:16px;min-width:140px;max-width:80%;border:1.5px dashed var(--th);border-radius:6px;background:#fffffff0;padding:3px 6px}.wstx.on{opacity:1}
+.wsbot{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.wsfn{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:.9rem;overflow-wrap:anywhere}
+.wsdone{text-align:center}.wsdone .ok{width:60px;height:60px;border-radius:50%;background:var(--oksoft);color:var(--ok);display:grid;place-items:center;margin:4px auto 10px}.wsdone .wsfn{margin-bottom:8px}

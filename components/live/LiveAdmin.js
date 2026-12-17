@@ -9,6 +9,7 @@ import Presenter from './Presenter'
 import FileTree from './FileTree'
 import { TYPE_ICON } from '../Icon'
 import { HostCard, Projector } from './Host'
+import WorksheetCard from './Worksheet'
 import { allItems, col, ref, getDoc, onSnapshot, PRESENTABLE } from '@/lib/db'
 import { useLive, useHost, activateQuiz } from '@/lib/game'
 import { toast } from '@/lib/toast'
@@ -54,6 +55,7 @@ export default function LiveAdmin() {
         <button className="icb" onClick={() => { router.replace('/live', { scroll: false }); setFlash(0) }} aria-label={t('Close', 'ปิด')}><Icon name="x" /></button></div>
       <Presenter key={lec.id} item={lec} onQuiz={() => (h.G ? setProj(true) : quizRef.current?.scrollIntoView({ behavior: 'smooth' }))} />
     </div>}
+    {lec && items && <WorksheetCard key={lec.id} lec={lec} items={items} />}
     <div ref={quizRef} />
     {h.G && h.G.phase !== 'closed' && <HostCard h={h} quiz={liveQuiz} onProjector={() => setProj(true)} />}
     {lec && <><div className="sec"><b>{t('Quiz for this lecture', 'Quiz ของ lecture นี้')}</b><span>{t('Right below the slides', 'เลื่อนลงมาจากสไลด์ได้เลย')}</span></div>
