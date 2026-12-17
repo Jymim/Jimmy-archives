@@ -14,14 +14,15 @@ export function StoreBadge({ f }) {
   if (f.type === 'folder') return null
   return f.driveId ? <span className="badge rnd"><Icon name="drive" />Google Drive</span> : <span className="badge mut"><Icon name="link" />{t('Link', 'ลิงก์')}</span>
 }
-export function FileRow({ f, admin, count, onOpen, onMore, href, dl }) {
+export function FileRow({ f, admin, count, onOpen, onMore, href, dl, side, hid }) {
   const t = useT()
   const meta = f.type === 'folder' ? (count != null ? `${count} ${t('items', 'รายการ')}` : t('Folder', 'โฟลเดอร์')) : `${typeName(f.type, t)}${f.size ? ' · ' + fmtSize(f.size) : ''}`
-  const body = <><b>{f.name}</b><small>{meta}{admin && f.type !== 'folder' ? <> <StoreBadge f={f} /></> : null}</small></>
+  const body = <><b>{f.name}</b><small>{meta}{admin && f.type !== 'folder' ? <> <StoreBadge f={f} /></> : null}{hid ? <> <span className="badge mut"><Icon name="eyeoff" />{t('Hidden from visitors', 'ซ่อนจากผู้เยี่ยมชม')}</span></> : null}</small></>
   return (
-    <div className="fr">
+    <div className={'fr' + (hid ? ' hid' : '')}>
       <span className={'fi ' + f.type}><Icon name={TYPE_ICON[f.type] || 'file'} /></span>
       {href ? <Link className="fn" href={href}>{body}</Link> : <button className="fn" onClick={onOpen}>{body}</button>}
+      {side}
       {dl && <a className="icb dl" href={dl} target="_blank" rel="noreferrer" aria-label={t('Download ', 'ดาวน์โหลด ') + f.name}><Icon name="download" /></a>}
       {onMore ? <button className="icb" onClick={onMore} aria-label={t('Options for ', 'ตัวเลือกของ ') + f.name}><Icon name="dots" /></button>
         : f.type === 'folder' ? <span className="icb" style={{ border: 0 }} aria-hidden="true"><Icon name="chevron" /></span> : null}

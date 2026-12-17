@@ -53,7 +53,7 @@ export default function LiveAdmin() {
         <span className={'fi ' + lec.type} style={{ width: 36, height: 36 }}><Icon name={TYPE_ICON[lec.type] || 'file'} /></span>
         <b style={{ flex: 1, wordBreak: 'break-word' }}>{lec.name}{lec.zone === 'private' && <span className="badge mut" style={{ marginLeft: 6 }}><Icon name="lock" />Private</span>}</b>
         <button className="icb" onClick={() => { router.replace('/live', { scroll: false }); setFlash(0) }} aria-label={t('Close', 'ปิด')}><Icon name="x" /></button></div>
-      <Presenter key={lec.id} item={lec} onQuiz={() => (h.G ? setProj(true) : quizRef.current?.scrollIntoView({ behavior: 'smooth' }))} />
+      <Presenter key={lec.id} item={lec} lecZone={items.find(x => x.id === lec.parent && x.role === 'lecture')?.zone} onQuiz={() => (h.G ? setProj(true) : quizRef.current?.scrollIntoView({ behavior: 'smooth' }))} />
     </div>}
     {lec && items && <WorksheetCard key={lec.id} lec={lec} items={items} />}
     <div ref={quizRef} />

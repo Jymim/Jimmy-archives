@@ -12,13 +12,13 @@ import { useMe } from '@/lib/me'
 import { useDrive, updateFile, trashFile, driveFull } from '@/lib/drive'
 import { syncFromDrive } from '@/lib/sync'
 import { col, onSnapshot, patchItem, deleteItems, descendants, linkKind, PRESENTABLE } from '@/lib/db'
-import { organise, createGroup, createLecture, uploadTo, linkTo, setVis, moveLecture, moveFile, driveFolderOf, isGroup, isLecture } from '@/lib/lectures'
+import { organise, createGroup, createLecture, uploadTo, linkTo, setVis, setFileVis, isPub, moveLecture, moveFile, driveFolderOf, isGroup, isLecture } from '@/lib/lectures'
 import { toast } from '@/lib/toast'
 
 
 function Manager() {
   const t = useT(), me = useMe(), drive = useDrive(), sp = useSearchParams(), router = useRouter()
-  const [items, setItems] = useState(null), [sheet, setSheet] = useState(null), [vbusy, setVbusy] = useState('')
+  const [items, setItems] = useState(null), [sheet, setSheet] = useState(null), [vbusy, setVbusy] = useState(''), [fbusy, setFbusy] = useState({})
   useEffect(() => { if (me.admin) return onSnapshot(col('items'), s => setItems(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => setItems([])) }, [me.admin])
   const o = useMemo(() => organise(items || []), [items])
   const gId = sp.get('g'), lId = sp.get('l')
@@ -41,8 +41,17 @@ function Manager() {
   async function vis(v) {
     if (lec.zone === v) return
     setVbusy(v)
-    try { await setVis(lec, v); toast(v === 'public' ? t('Now anyone can read this lecture', 'เปิดให้ทุกคนเห็นแล้ว') : t('Hidden as Private', 'ซ่อนเป็น Private แล้ว')) } catch (e) { toast(e.message) } finally { setVbusy('') }
+    try { await setVis(lec, v); toast(v === 'public' ? t('Now public · files keep their own switch', 'เปิดให้ทุกคนเห็นแล้ว · ไฟล์กลับเป็นค่าเดิม') : t('Hidden as Private', 'ซ่อนเป็น Private แล้ว')) } catch (e) { toast(e.message) } finally { setVbusy('') }
   }
+  async function fileVis(f) {
+    if (fbusy[f.id] || vbusy) return
+    const pub = !isPub(f)
+    setFbusy(b => ({ ...b, [f.id]: 1 }))
+    try { await setFileVis(f, lec, pub); toast(pub ? t('Visitors can see this file', 'เปิดไฟล์นี้ให้ทุกคนเห็นแล้ว') : t('File hidden from visitors', 'ซ่อนไฟล์นี้แล้ว')) } catch (e) { toast(e.message) } finally { setFbusy(b => { const n = { ...b }; delete n[f.id]; return n }) }
+  }
+  const visSw = f => lec.zone === 'public'
+    ? <div className={'vis' + (isPub(f) ? ' on' : '')}><button className={'tg' + (isPub(f) ? ' on' : '')} role="switch" aria-checked={isPub(f)} aria-label={'Public · ' + f.name} onClick={() => fileVis(f)} disabled={!!fbusy[f.id] || !!vbusy}>{fbusy[f.id] ? <Spin /> : null}</button><small>{isPub(f) ? 'Public' : 'Private'}</small></div>
+    : <div className="vis"><span className="tg locked" title={t('The lecture is Private', 'Lecture เป็น Private')}><Icon name="lock" /></span><small>Private</small></div>
   let body
   if (!items) body = <div className="empty"><span className="spin" /></div>
   else if (lec) {
@@ -53,10 +62,13 @@ function Manager() {
       <div className="lhead"><span className="fi lec"><Icon name="book" /></span><h1>{lec.name}</h1><button className="icb" onClick={() => setSheet({ kind: 'lmore', item: lec })} aria-label={t('Lecture options', 'ตัวเลือกของ lecture')}><Icon name="dots" /></button></div>
       <div className="card">
         <div className="seg">{[['public', 'globe', 'Public'], ['private', 'lock', 'Private']].map(([v, i, n]) => <button key={v} className={lec.zone === v ? 'on' : ''} onClick={() => vis(v)} disabled={!!vbusy}>{vbusy === v ? <Spin /> : <Icon name={i} />}{n}</button>)}</div>
-        <div className="hint" style={{ marginTop: 8 }}>{lec.zone === 'public' ? t('Anyone can read the files in this lecture.', 'ทุกคนเปิดอ่านไฟล์ใน lecture นี้ได้') : t('Only you (admin) can see this lecture.', 'เห็นเฉพาะ admin')}</div>
+        <div className="hint" style={{ marginTop: 8 }}>{lec.zone === 'public' ? t('Everyone can see this lecture. Choose which files with the switch on each file.', 'ทุกคนเห็น lecture นี้ เลือกได้ว่าจะเปิดไฟล์ไหนด้วยสวิตช์ท้ายแต่ละไฟล์') : t('Only you (admin) can see this lecture.', 'เห็นเฉพาะ admin ไฟล์ทั้งหมดถูกซ่อน')}</div>
+        {files.length > 0 && (lec.zone === 'public'
+          ? <div className="okbox" style={{ margin: '10px 0 0' }}><Icon name="globe" /><span>{t(`Visitors see ${files.filter(isPub).length} of ${files.length} files`, `เปิดให้ผู้เยี่ยมชมเห็น ${files.filter(isPub).length} จาก ${files.length} ไฟล์`)}</span></div>
+          : <div className="mutbox"><Icon name="lock" /><span>{t('File switches are locked. When the lecture is Public again, each file goes back to its own setting. Worksheets still work in Live.', 'สวิตช์ของแต่ละไฟล์ถูกล็อกไว้ เมื่อเปลี่ยนกลับเป็น Public แต่ละไฟล์จะกลับเป็นค่าเดิม · ใบงานยังเปิดใช้ใน Live ได้เหมือนเดิม')}</span></div>)}
       </div>
       <div className="sec"><b>{t('Files in this lecture', 'ไฟล์ใน lecture')}</b><span>{files.length} {t('files', 'ไฟล์')}</span></div>
-      <div className="fm">{files.length ? files.map(f => <FileRow key={f.id} f={f} admin onOpen={() => setSheet({ kind: 'view', item: f })} onMore={() => setSheet({ kind: 'fmore', item: f })} />) : <div className="empty">{t('No files yet', 'ยังไม่มีไฟล์')}</div>}</div>
+      <div className="fm">{files.length ? files.map(f => <FileRow key={f.id} f={f} admin hid={f.zone !== 'public'} side={visSw(f)} onOpen={() => setSheet({ kind: 'view', item: f })} onMore={() => setSheet({ kind: 'fmore', item: f })} />) : <div className="empty">{t('No files yet', 'ยังไม่มีไฟล์')}</div>}</div>
       <div className="toolbar" style={{ marginTop: 10 }}>
         <button className="btn" onClick={() => setSheet({ kind: 'upload' })}><Icon name="upload" />{t('Upload files', 'อัปโหลดไฟล์')}</button>
         <button className="btn" onClick={() => setSheet({ kind: 'link' })}><Icon name="link" />{t('Add Slides / Canva link', 'เพิ่มลิงก์ Slides / Canva')}</button></div>

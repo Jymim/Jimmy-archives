@@ -40,9 +40,10 @@ function QrBig({ url, onClose }) {
   return <div className="qrbig" role="dialog" onClick={onClose}><QR text={url} size={480} /><h3>{t('Scan to download this lecture\'s files', 'สแกนเพื่อโหลดเอกสาร lecture นี้')}</h3><p>{url.replace(/^https?:\/\//, '')}</p><p>{t('Tap anywhere to close', 'แตะที่ไหนก็ได้เพื่อย่อกลับ')}</p></div>
 }
 
-export default function Presenter({ item, onQuiz }) {
+export default function Presenter({ item, lecZone, onQuiz }) {
   const t = useT()
-  const canQr = item.zone !== 'private'
+  // QR opens the lecture page, so it follows the lecture (a hidden slide file can still show it)
+  const canQr = (lecZone || item.zone) !== 'private'
   const [qr, setQr] = useState(false), [qrBig, setQrBig] = useState(false), [qrUrl, setQrUrl] = useState('')
   useEffect(() => {
     const p = item.parent && !['top', 'public', 'private'].includes(item.parent) ? `?f=${item.parent}` : ''
