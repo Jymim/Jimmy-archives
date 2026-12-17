@@ -346,3 +346,8 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .wsflt button.on{border-color:var(--th);background:var(--soft);color:var(--th)}
 .wsth .wsof{display:block;color:var(--th);overflow-wrap:anywhere}
 .wschoose{display:grid;gap:10px}.wschoose button{display:flex;align-items:center;gap:12px;text-align:left;min-height:60px;width:100%}.wschoose b{flex:1;min-width:0;overflow-wrap:anywhere}
+.fr .fn{min-width:0}
+.wssec-h{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.wspath{display:flex;gap:8px;align-items:flex-start;font-size:.82rem;color:var(--mut);background:var(--soft);border-radius:10px;padding:8px 10px;margin-bottom:6px;overflow-wrap:anywhere}
+.wspath .ico{flex:none;width:16px;height:16px;margin-top:2px}
+.wsprog{display:flex;justify-content:space-between;gap:8px}.wsprog span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

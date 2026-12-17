@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Icon from '@/components/Icon'
 import Sheet from '@/components/Sheet'
+import WorksheetSection from '@/components/WorksheetSection'
 import { Spin } from '@/components/Spin'
 import { useT } from '@/components/Lang'
 import { FileRow, Viewer, StoreBadge, typeName, VisBadge } from '@/components/Files'
@@ -74,6 +75,7 @@ function Manager() {
         <button className="btn" onClick={() => setSheet({ kind: 'link' })}><Icon name="link" />{t('Add Slides / Canva link', 'เพิ่มลิงก์ Slides / Canva')}</button></div>
       {first ? <Link className="btn primary block" href={`/live?lec=${first.id}`}><Icon name="cast" />{t('Present', 'ไปนำเสนอ')}</Link>
         : <div className="hint" style={{ margin: '0 4px' }}>{t('Add a PDF, Google Slides or Canva to present this lecture.', 'เพิ่ม PDF, Google Slides หรือ Canva เพื่อใช้นำเสนอ')}</div>}
+      <WorksheetSection key={lec.id} lec={lec} grp={grp} driveOk={drive.ready} />
     </>
   } else if (grp) {
     const ls = o.lecturesOf(grp.id)

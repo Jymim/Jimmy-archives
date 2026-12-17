@@ -2,12 +2,13 @@
 // Admin, Live page: worksheet card under the slides. Tick one or more PDFs of this lecture → open → QR for students →
 // copies arrive in a gallery → tap one to show it full screen and write on it (the writing is only on screen, never saved).
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import Icon from '../Icon'
 import { Spin } from '../Spin'
 import { useT } from '../Lang'
 import QR from '../QR'
 import { useDocLive } from '@/lib/game'
-import { openWorksheet, closeWorksheet, sessionsOf, srcsOf } from '@/lib/worksheet'
+import { openWorksheet, closeWorksheet, sessionsOf, srcsOf, watchWsFiles, ensureWsDir } from '@/lib/worksheet'
 import { listWorksheet, fileBlob, trashFile, folderUrl } from '@/lib/drive'
 import { openPdfData, drawPage } from '@/lib/pdf'
 import { toast } from '@/lib/toast'
@@ -29,10 +30,10 @@ export default function WorksheetCard({ lec, items }) {
   const home = items.find(x => x.id === lec.parent) || null
   const group = home ? items.find(x => x.id === home.parent) : null
   const lecId = home?.id || lec.parent || lec.id
-  const folderName = [group?.role === 'group' ? group.name : '', home?.name || ''].filter(Boolean).join(' - ') || 'อื่นๆ'
-  const pdfs = items.filter(x => x.type === 'pdf' && x.driveId && x.parent === lec.parent).sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }))
-  const guess = pdfs.find(x => /ใบงาน|worksheet|sheet/i.test(x.name)) || (lec.type === 'pdf' ? lec : pdfs[0])
-  const [pick, setPick] = useState(() => guess ? [guess.id] : []), [mode, setMode] = useState('both'), [busy, setBusy] = useState(''), [big, setBig] = useState(false)
+  // only the worksheets added in the lecture's "Worksheets" section (File manager)
+  const [pdfs, setPdfs] = useState(null)
+  useEffect(() => home ? watchWsFiles(home.id, setPdfs, () => setPdfs([])) : setPdfs([]), [home?.id]) // eslint-disable-line
+  const [pick, setPick] = useState([]), [mode, setMode] = useState('both'), [busy, setBusy] = useState(''), [big, setBig] = useState(false)
   const [past, setPast] = useState(null), [files, setFiles] = useState(null), [view, setView] = useState(-1), [loading, setLoading] = useState(false), [only, setOnly] = useState('all')
   const liveCfg = useDocLive(['config', 'worksheet'])
   const active = useDocLive(liveCfg?.wsId ? ['worksheets', liveCfg.wsId] : null)
@@ -40,7 +41,8 @@ export default function WorksheetCard({ lec, items }) {
   useEffect(() => { loadPast() }, [loadPast, active?.id, active?.open])
   // the session open now for this lecture, else the latest one (past is read again after open/close, so the card never waits on a stale listener)
   const ws = (active && active.open && active.lec === lecId ? active : null) || past?.[0] || null
-  const chosen = pdfs.filter(x => pick.includes(x.id))
+  useEffect(() => { if (pdfs?.length === 1) setPick([pdfs[0].id]) }, [pdfs?.length]) // eslint-disable-line
+  const chosen = (pdfs || []).filter(x => pick.includes(x.id))
   const srcs = srcsOf(ws)
   const label = f => srcs[Number(f.appProperties?.f || 0)]?.title || ''
   const toggle = id => setPick(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])
@@ -62,7 +64,8 @@ export default function WorksheetCard({ lec, items }) {
     if (!chosen.length) return
     setBusy('open')
     try {
-      await openWorksheet({ files: chosen, lecId, folderName, mode })
+      const dir = await ensureWsDir(home, group?.role === 'group' ? group : null)
+      await openWorksheet({ files: chosen, lecId, folderName: dir.name, folder: dir.sub, mode })
       await loadPast()
       setOnly('all')
       toast(t('Worksheet is open. Students can scan the QR.', 'เปิดรับใบงานแล้ว ให้น้องสแกน QR ได้เลย'))
@@ -86,7 +89,8 @@ export default function WorksheetCard({ lec, items }) {
   return (<>
     <div className="sec"><b>{t('Worksheet', 'ใบงาน')}</b><span>{t('Students write on a copy; the original is not changed', 'น้องเขียนบนสำเนา ไฟล์ต้นฉบับไม่ถูกแก้')}</span></div>
     <div className="card">
-      {!pdfs.length ? <div className="hint">{t('Put a worksheet PDF in this lecture first (File manager).', 'ใส่ไฟล์ใบงาน (PDF) ไว้ใน lecture นี้ก่อน ที่หน้าคลังไฟล์')}</div>
+      {!ws?.open && pdfs === null ? <div className="empty"><span className="spin" /></div>
+        : !ws?.open && !pdfs.length ? <div className="mutbox" style={{ margin: 0 }}><Icon name="sheet" /><span>{t('No worksheets in this lecture yet. Add them on the lecture page in File manager (Worksheets).', 'ยังไม่มีใบงานใน lecture นี้ เพิ่มได้ที่หน้า lecture ในคลังไฟล์ (ส่วน "ใบงาน")')}{home && <> <Link href={`/files?l=${home.id}`}>{t('Open', 'ไปที่หน้า lecture')}</Link></>}</span></div>
         : ws?.open ? <div className="wsopen">
           <button className="wsqr" onClick={() => setBig(true)} aria-label={t('Enlarge QR', 'ขยาย QR')}><QR text={url} size={150} /></button>
           <div style={{ flex: 1, minWidth: 180 }}>
@@ -101,7 +105,7 @@ export default function WorksheetCard({ lec, items }) {
           </div>
         </div>
         : <>
-          <div className="field"><label>{t('Worksheets from this lecture (tick one or more)', 'เลือกใบงานจาก lecture นี้ (เลือกได้หลายใบ)')}</label>
+          <div className="field"><label>{t('Worksheets of this lecture (tick one or more)', 'เลือกใบงานจากส่วน "ใบงาน" ของ lecture นี้ (เลือกได้หลายใบ)')}</label>
             <div className="wspick">{pdfs.map(p => <label key={p.id} className={pick.includes(p.id) ? 'on' : ''}>
               <input type="checkbox" checked={pick.includes(p.id)} onChange={() => toggle(p.id)} /><span className="box"><Icon name="check" size={16} /></span><span className="nm">{p.name}</span></label>)}</div></div>
           <div className="field"><label>{t('Sent as', 'ส่งแบบ')}</label>
