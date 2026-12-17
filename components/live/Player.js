@@ -3,7 +3,7 @@
 // Rankings are shown only on the projector.
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc, getDocFromServer } from 'firebase/firestore'
 import Icon from '../Icon'
 import Avatar from '../Avatar'
 import { Spin } from '../Spin'
@@ -34,14 +34,40 @@ function Camera({ onShot, onSkip }) {
   </>)
 }
 
+// how far a game has gone, so the newest copy wins (the live listener or the safety check below)
+const PH = { lobby: 0, q: 1, res: 2, rank: 3 }
+const stepOf = g => !g ? -1 : g.phase === 'end' ? 1e6 : g.phase === 'closed' ? 2e6 : g.phase === 'lobby' ? 0 : (g.qi || 0) * 4 + (PH[g.phase] || 0) + 1
+const newer = (a, b) => (stepOf(b) > stepOf(a) ? b : a)
+
 export default function Player() {
   const t = useT(), live = useLive()
   const wsCfg = useDocLive(['config', 'worksheet'])
   const gid = live?.gameId
-  const G = useDocLive(gid ? ['games', gid] : null)
+  const Glive = useDocLive(gid ? ['games', gid] : null)
   const [uid, setUid] = useState(null), [step, setStep] = useState('nick'), [nick, setNick] = useState(''), [photo, setPhoto] = useState(null)
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [sent, setSent] = useState({}), [now, setNow] = useState(Date.now())
-  const me = useDocLive(gid && uid ? ['games', gid, 'players', uid] : null)
+  const meLive = useDocLive(gid && uid ? ['games', gid, 'players', uid] : null)
+  // Safety check: phones on hospital Wi-Fi or with the tab put to sleep can miss a live update and stay on the last
+  // screen. Every 6 seconds (and as soon as the tab comes back) ask the server directly; whichever copy is further on wins.
+  // Only the game is checked each time; the player's own score only when the answer screen is still waiting for it.
+  const [polled, setPolled] = useState(null), [mePolled, setMePolled] = useState(null)
+  const need = useRef({}); need.current = { me: false }
+  useEffect(() => { setPolled(null); setMePolled(null) }, [gid, uid])
+  useEffect(() => {
+    if (!gid) return
+    let stop = false
+    const check = async () => {
+      if (stop || document.visibilityState === 'hidden') return
+      try { const s = await getDocFromServer(doc(fb().db, 'games', gid)); if (!stop && s.exists()) setPolled({ id: s.id, ...s.data() }) } catch {}
+      if (uid && need.current.me) try { const s = await getDocFromServer(doc(fb().db, 'games', gid, 'players', uid)); if (!stop && s.exists()) setMePolled({ id: s.id, ...s.data() }) } catch {}
+    }
+    const h = setInterval(check, 6000), v = () => document.visibilityState === 'visible' && check()
+    document.addEventListener('visibilitychange', v); addEventListener('focus', v); addEventListener('pageshow', v)
+    return () => { stop = true; clearInterval(h); document.removeEventListener('visibilitychange', v); removeEventListener('focus', v); removeEventListener('pageshow', v) }
+  }, [gid, uid])
+  const G = Glive && polled && polled.id === Glive.id ? newer(Glive, polled) : Glive
+  const me = meLive && mePolled && (mePolled.lq ?? -1) > (meLive.lq ?? -1) ? mePolled : meLive
+  need.current.me = !!(G && me && (G.phase === 'res' || G.phase === 'rank' || G.phase === 'end') && (me.lq ?? -1) < (G.phase === 'end' ? G.nq - 1 : G.qi))
   useEffect(() => { try { setNick(localStorage.getItem(NICK) || '') } catch {} const u = fb().auth.currentUser; if (u?.isAnonymous) setUid(u.uid); return fb().auth.onAuthStateChanged(u => setUid(u?.isAnonymous ? u.uid : null)) }, [])
   useEffect(() => { if (G?.phase !== 'q') return; const h = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(h) }, [G?.phase])
   useEffect(() => { setSent({}); setStep('nick'); setPhoto(null) }, [gid])

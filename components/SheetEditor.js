@@ -4,7 +4,7 @@
 // Each page keeps a list of drawing steps, so undo just draws the page again without the last step.
 // Pictures live on their own layer under the writing: in picture mode they can be moved, resized, rotated, cropped
 // and deleted, and the writing stays where it is.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import Sheet from './Sheet'
 import { Spin } from './Spin'
@@ -19,6 +19,7 @@ const COLORS = ['#1f2937', '#2563eb', '#dc2626', '#eab308']
 const NAME = 'ja_ws_name'
 const MAXB = 4_300_000
 const MINP = 40 // smallest picture side, writing-layer pixels
+const ZMAX = 2.5
 const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})` }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x)
@@ -64,6 +65,18 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
   const [sel, setSel] = useState(null), [crop, setCrop] = useState(null), [, bump] = useState(0)
   const src = useRef(null), ops = useRef([]), imgs = useRef([]), hist = useRef([]), inks = useRef([]), bases = useRef([]), pages = useRef([]), wrap = useRef(null), scroller = useRef(null), imgIn = useRef(null), txIn = useRef(null), g = useRef(null)
   const st = useRef({}); st.current = { tool, col }
+  const zr = useRef(1); zr.current = zoom
+  const pz = useRef(null) // two-finger pinch / scroll in progress: the point of the page under the fingers stays under them
+  function align() {
+    const p = pz.current, el = pages.current[p?.i]; if (!el) return
+    const r = el.getBoundingClientRect()
+    const dx = r.left + p.fx * r.width - p.cx, dy = r.top + p.fy * r.height - p.cy
+    if (scroller.current && dx) scroller.current.scrollLeft += dx
+    if (dy) window.scrollBy(0, dy)
+    const r2 = el.getBoundingClientRect(); p.fx = (p.cx - r2.left) / r2.width; p.fy = (p.cy - r2.top) / r2.height
+  }
+  const alignRef = useRef(align); alignRef.current = align
+  useLayoutEffect(() => { if (pz.current) align() }, [zoom]) // eslint-disable-line
 
   // the worksheet from the server (only while it is open)
   useEffect(() => {
@@ -82,7 +95,10 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
   }, [ws.id, fi]) // eslint-disable-line
   useEffect(() => {
     const m = () => wrap.current && setWidth(wrap.current.clientWidth - 16) // minus the paper padding
-    m(); addEventListener('resize', m); return () => removeEventListener('resize', m)
+    m(); addEventListener('resize', m)
+    const ro = typeof ResizeObserver !== 'undefined' && wrap.current ? new ResizeObserver(m) : null // the side menu folding changes the width too
+    ro?.observe(wrap.current)
+    return () => { removeEventListener('resize', m); ro?.disconnect() }
   }, [pdf])
   // draw the PDF pages at the current width
   useEffect(() => {
@@ -169,41 +185,52 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
     if (s.moved) imgStep(s.i, s.before)
   }
 
-  // pointer handling for one page: one finger writes, two fingers scroll
+  // pointer handling for one page: one finger writes, two fingers scroll and pinch to zoom (hand tool: one finger scrolls)
   const bind = useCallback((i, c) => {
     if (!c || c._bound) return
     c._bound = true
     const pts = new Map(); let cur = null, pan = null, tap = null
     const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height] }
     const avg = () => { let x = 0, y = 0; pts.forEach(p => { x += p.x; y += p.y }); return { x: x / pts.size, y: y / pts.size } }
+    const spread = () => { const [a, b] = [...pts.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0 }
+    const startPan = () => {
+      const a = avg(), r = c.getBoundingClientRect()
+      pan = true
+      pz.current = { i, cx: a.x, cy: a.y, fx: (a.x - r.left) / r.width, fy: (a.y - r.top) / r.height, z0: zr.current, d0: spread() }
+    }
     c.addEventListener('pointerdown', e => {
       const { tool, col } = st.current
-      if (tool === 'hand' || tool === 'img') return
+      if (tool === 'img') return
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
       try { c.setPointerCapture(e.pointerId) } catch {}
-      if (pts.size >= 2) { cur = null; paint(c, ops.current[i]); pan = avg(); return }
+      e.preventDefault()
+      if (pts.size >= 2 || tool === 'hand') { if (cur) { cur = null; paint(c, ops.current[i]) } tap = null; startPan(); return }
       tap = { x: e.clientX, y: e.clientY }
       if (tool === 'pen' || tool === 'hl' || tool === 'er') {
         const [x, y] = at(e)
         cur = { k: 's', m: tool, c: col, w: tool === 'pen' ? 5 : tool === 'hl' ? 26 : 34, p: [x, y] }
         paint(c, ops.current[i], cur)
       }
-      e.preventDefault()
     })
     c.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
-      if (pan && pts.size >= 2) {
-        const a = avg(), dx = a.x - pan.x, dy = a.y - pan.y; pan = a
-        scroller.current && (scroller.current.scrollLeft -= dx); window.scrollBy(0, -dy); return
+      if (pan) {
+        const p = pz.current; if (!p) return
+        const a = avg(); p.cx = a.x; p.cy = a.y
+        if (p.d0 && pts.size >= 2) {
+          const z = Math.min(ZMAX, Math.max(1, Math.round(p.z0 * spread() / p.d0 * 20) / 20))
+          if (z !== zr.current) { zr.current = z; setZoom(z); return } // the page lines up again after it is redrawn bigger
+        }
+        alignRef.current(); return
       }
       if (cur) { const [x, y] = at(e); cur.p.push(x, y); paint(c, ops.current[i], cur) }
     })
     const end = e => {
       if (!pts.has(e.pointerId)) return
       pts.delete(e.pointerId)
-      if (pts.size) return
-      if (pan) { pan = null; return }
+      if (pts.size) { if (pan) startPan(); return }
+      if (pan) { pan = null; pz.current = null; return }
       const { tool, col } = st.current
       if (cur) { const o = cur; cur = null; add(i, o); return }
       if (!tap || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) return
@@ -277,12 +304,12 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
       {COLORS.map(c => <button key={c} className={col === c ? 'on' : ''} onClick={() => setCol(c)} aria-label={c} aria-pressed={col === c}><span className="dot" style={{ background: c }} /></button>)}
       <i className="sep" />
       <button onClick={() => setZoom(z => Math.max(1, z - 0.5))} disabled={zoom <= 1} aria-label={t('Zoom out', 'ย่อ')}><Icon name="zout" /></button>
-      <button onClick={() => setZoom(z => Math.min(2.5, z + 0.5))} disabled={zoom >= 2.5} aria-label={t('Zoom in', 'ขยาย')}><Icon name="zin" /></button>
+      <button onClick={() => setZoom(z => Math.min(ZMAX, z + 0.5))} disabled={zoom >= ZMAX} aria-label={t('Zoom in', 'ขยาย')}><Icon name="zin" /></button>
     </div>
     <input ref={imgIn} type="file" accept="image/*" hidden onChange={pickImage} />
     <div className="hint" style={{ margin: '0 2px 8px' }}>{picMode
       ? t('Tap a picture to choose it. Drag to move, pull a corner to resize, two fingers to rotate.', 'แตะรูปเพื่อเลือก ลากเพื่อย้าย ลากมุมเพื่อย่อ/ขยาย ใช้สองนิ้วหมุนหรือย่อขยาย')
-      : t('One finger writes, two fingers scroll (or use the hand).', 'นิ้วเดียวเขียน สองนิ้วเลื่อนหน้า (หรือกดรูปมือ)')}</div>
+      : t('One finger writes. Two fingers scroll, pinch to zoom (or use the hand).', 'นิ้วเดียวเขียน สองนิ้วเลื่อนหน้า ถ่างสองนิ้วเพื่อขยาย (หรือกดรูปมือ)')}</div>
     <div ref={wrap} style={{ width: '100%' }}>
       <div ref={scroller} className="wspaper">
         {dims.map((r, i) => <div key={i} ref={el => { pages.current[i] = el }} className="wspage" style={{ width: Math.round((width || 1) * zoom), height: Math.round((width || 1) * zoom * r) }}
@@ -299,7 +326,7 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
               </div>
             })}
           </div>
-          <canvas ref={el => { inks.current[i] = el; bind(i, el) }} className="ink" width={INK} height={Math.round(INK * r)} style={{ pointerEvents: picMode ? 'none' : 'auto', touchAction: tool === 'hand' ? 'pan-x pan-y' : 'none', cursor: tool === 'hand' ? 'grab' : 'crosshair' }} />
+          <canvas ref={el => { inks.current[i] = el; bind(i, el) }} className="ink" width={INK} height={Math.round(INK * r)} style={{ pointerEvents: picMode ? 'none' : 'auto', touchAction: 'none', cursor: tool === 'hand' ? 'grab' : 'crosshair' }} />
         </div>)}
       </div>
     </div>
