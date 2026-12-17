@@ -37,7 +37,7 @@ function paint(c, ops, extra) {
   x.globalCompositeOperation = 'source-over'
 }
 
-export default function SheetEditor({ ws, onSent }) {
+export default function SheetEditor({ ws, fi = 0, base, onSent }) {
   const t = useT()
   const [pdf, setPdf] = useState(null), [err, setErr] = useState(''), [tool, setTool] = useState('pen'), [col, setCol] = useState(COLORS[0]), [zoom, setZoom] = useState(1)
   const [width, setWidth] = useState(0), [dims, setDims] = useState([]), [count, setCount] = useState(0), [send, setSend] = useState(null), [txt, setTxt] = useState(null)
@@ -47,7 +47,7 @@ export default function SheetEditor({ ws, onSent }) {
   // the worksheet from the server (only while it is open)
   useEffect(() => {
     let live = true
-    fetch(`/api/worksheet/source?ws=${ws.id}`).then(async r => {
+    fetch(`/api/worksheet/source?ws=${ws.id}&f=${fi}`).then(async r => {
       if (!r.ok) throw new Error(r.status === 410 ? t('This worksheet is closed.', 'ใบงานนี้ปิดรับแล้ว') : t('Could not load the worksheet. Try again.', 'โหลดใบงานไม่สำเร็จ ลองใหม่อีกครั้ง'))
       const data = await r.arrayBuffer()
       src.current = data.slice(0)
@@ -58,7 +58,7 @@ export default function SheetEditor({ ws, onSent }) {
       ops.current = d.map(() => []); setDims(d); setPdf(p)
     }).catch(e => live && setErr(e.message))
     return () => { live = false }
-  }, [ws.id]) // eslint-disable-line
+  }, [ws.id, fi]) // eslint-disable-line
   useEffect(() => {
     const m = () => wrap.current && setWidth(wrap.current.clientWidth - 16) // minus the paper padding
     m(); addEventListener('resize', m); return () => removeEventListener('resize', m)
@@ -196,11 +196,11 @@ export default function SheetEditor({ ws, onSent }) {
     <div className="wsbot">
       <button className="btn primary block" onClick={() => setSend({ step: 'form' })}><Icon name="send" />{t('Save and send', 'บันทึกและส่ง')}</button>
     </div>
-    {send && <SendSheet ws={ws} build={build} count={count} onClose={() => setSend(null)} onFresh={() => { clearAll(); setSend(null) }} onSent={onSent} />}
+    {send && <SendSheet ws={ws} fi={fi} base={base} build={build} count={count} onClose={() => setSend(null)} onFresh={() => { clearAll(); setSend(null) }} onSent={onSent} />}
   </>)
 }
 
-function SendSheet({ ws, build, count, onClose, onFresh, onSent }) {
+function SendSheet({ ws, fi, base, build, count, onClose, onFresh, onSent }) {
   const t = useT()
   const [kind, setKind] = useState(ws.mode === 'person' ? 'person' : 'group'), [name, setName] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null)
   useEffect(() => { try { const s = JSON.parse(localStorage.getItem(NAME) || 'null'); if (s?.name) { setName(s.name); if (ws.mode === 'both' && s.kind) setKind(s.kind) } } catch {} }, []) // eslint-disable-line
@@ -210,7 +210,7 @@ function SendSheet({ ws, build, count, onClose, onFresh, onSent }) {
     try {
       const blob = await build()
       if (blob.size > MAXB) throw new Error(t('The file is too big to send. Remove some pictures and try again.', 'ไฟล์ใหญ่เกินจะส่งได้ ลองลบรูปที่ใส่ออกบ้างแล้วส่งใหม่'))
-      const fd = new FormData(); fd.append('ws', ws.id); fd.append('name', name.trim()); fd.append('kind', kind); fd.append('file', blob, 'sheet.pdf')
+      const fd = new FormData(); fd.append('ws', ws.id); fd.append('f', String(fi)); fd.append('name', name.trim()); fd.append('kind', kind); fd.append('file', blob, 'sheet.pdf')
       const r = await fetch('/api/worksheet/submit', { method: 'POST', body: fd })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(r.status === 410 ? t('The teacher has closed this worksheet.', 'อาจารย์ปิดรับใบงานนี้แล้ว') : r.status === 413 ? t('The file is too big to send.', 'ไฟล์ใหญ่เกินจะส่งได้') : t('Could not send. Try again.', 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง'))
@@ -229,7 +229,7 @@ function SendSheet({ ws, build, count, onClose, onFresh, onSent }) {
       <div className="seg">{[['group', t('Group', 'กลุ่ม')], ['person', t('Individual', 'รายคน')]].map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div></div>}
     <div className="field"><label htmlFor="wsname">{kind === 'group' ? t('Group name', 'ชื่อกลุ่ม') : t('Your name', 'ชื่อของคุณ')}</label>
       <input id="wsname" maxLength={40} value={name} onChange={e => setName(e.target.value)} placeholder={kind === 'group' ? t('e.g. Group 3', 'เช่น กลุ่ม 3') : t('e.g. Fern', 'เช่น สมหญิง')} onKeyDown={e => e.key === 'Enter' && go()} /></div>
-    <div className="field"><label>{t('File name', 'ชื่อไฟล์ที่จะบันทึก')}</label><div className="wsfn">{fileNameFor(ws.base, name)}</div></div>
+    <div className="field"><label>{t('File name', 'ชื่อไฟล์ที่จะบันทึก')}</label><div className="wsfn">{fileNameFor(base, name)}</div></div>
     {err && <div className="err">{err}</div>}
     <button className="btn primary block" onClick={go} disabled={busy}>{busy ? <Spin /> : <Icon name="send" />}{busy ? t('Sending…', 'กำลังส่ง…') : t('Send', 'ส่ง')}</button>
   </Sheet>

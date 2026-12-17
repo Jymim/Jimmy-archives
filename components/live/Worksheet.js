@@ -1,5 +1,5 @@
 'use client'
-// Admin, Live page: worksheet card under the slides. Choose a PDF of this lecture → open → QR for students →
+// Admin, Live page: worksheet card under the slides. Tick one or more PDFs of this lecture → open → QR for students →
 // copies arrive in a gallery → tap one to show it full screen and write on it (the writing is only on screen, never saved).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from '../Icon'
@@ -7,7 +7,7 @@ import { Spin } from '../Spin'
 import { useT } from '../Lang'
 import QR from '../QR'
 import { useDocLive } from '@/lib/game'
-import { openWorksheet, closeWorksheet, sessionsOf } from '@/lib/worksheet'
+import { openWorksheet, closeWorksheet, sessionsOf, srcsOf } from '@/lib/worksheet'
 import { listWorksheet, fileBlob, trashFile, folderUrl } from '@/lib/drive'
 import { openPdfData, drawPage } from '@/lib/pdf'
 import { toast } from '@/lib/toast'
@@ -32,15 +32,18 @@ export default function WorksheetCard({ lec, items }) {
   const folderName = [group?.role === 'group' ? group.name : '', home?.name || ''].filter(Boolean).join(' - ') || 'อื่นๆ'
   const pdfs = items.filter(x => x.type === 'pdf' && x.driveId && x.parent === lec.parent).sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }))
   const guess = pdfs.find(x => /ใบงาน|worksheet|sheet/i.test(x.name)) || (lec.type === 'pdf' ? lec : pdfs[0])
-  const [srcId, setSrcId] = useState(guess?.id || ''), [mode, setMode] = useState('both'), [busy, setBusy] = useState(''), [big, setBig] = useState(false)
-  const [past, setPast] = useState(null), [files, setFiles] = useState(null), [view, setView] = useState(-1), [loading, setLoading] = useState(false)
+  const [pick, setPick] = useState(() => guess ? [guess.id] : []), [mode, setMode] = useState('both'), [busy, setBusy] = useState(''), [big, setBig] = useState(false)
+  const [past, setPast] = useState(null), [files, setFiles] = useState(null), [view, setView] = useState(-1), [loading, setLoading] = useState(false), [only, setOnly] = useState('all')
   const liveCfg = useDocLive(['config', 'worksheet'])
   const active = useDocLive(liveCfg?.wsId ? ['worksheets', liveCfg.wsId] : null)
-  const mineActive = active && active.open && active.lec === lecId ? active : null
   const loadPast = useCallback(() => sessionsOf(lecId).then(setPast).catch(() => setPast([])), [lecId])
-  useEffect(() => { loadPast() }, [loadPast, mineActive?.id])
-  const ws = mineActive || past?.[0] || null
-  const src = pdfs.find(x => x.id === srcId)
+  useEffect(() => { loadPast() }, [loadPast, active?.id, active?.open])
+  // the session open now for this lecture, else the latest one (past is read again after open/close, so the card never waits on a stale listener)
+  const ws = (active && active.open && active.lec === lecId ? active : null) || past?.[0] || null
+  const chosen = pdfs.filter(x => pick.includes(x.id))
+  const srcs = srcsOf(ws)
+  const label = f => srcs[Number(f.appProperties?.f || 0)]?.title || ''
+  const toggle = id => setPick(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])
 
   const refresh = useCallback(async quiet => {
     if (!ws) return
@@ -56,12 +59,14 @@ export default function WorksheetCard({ lec, items }) {
   }, [ws?.id, ws?.open, refresh])
 
   async function start() {
-    if (!src) return
+    if (!chosen.length) return
     setBusy('open')
     try {
-      await openWorksheet({ file: src, lecId, folderName, mode })
+      await openWorksheet({ files: chosen, lecId, folderName, mode })
+      await loadPast()
+      setOnly('all')
       toast(t('Worksheet is open. Students can scan the QR.', 'เปิดรับใบงานแล้ว ให้น้องสแกน QR ได้เลย'))
-      if (src.size > BIG) toast(t('This PDF is large; some phones may not be able to send it. A smaller PDF works better.', 'ไฟล์ใบงานใหญ่ น้องบางคนอาจส่งไม่ได้ ลองบีบอัด PDF ให้เล็กลง'), 5000)
+      if (chosen.some(x => x.size > BIG)) toast(t('A worksheet PDF is large; some phones may not be able to send it. A smaller PDF works better.', 'มีไฟล์ใบงานที่ใหญ่ น้องบางคนอาจส่งไม่ได้ ลองบีบอัด PDF ให้เล็กลง'), 5000)
     } catch (e) { toast(e.message) } finally { setBusy('') }
   }
   async function stop() {
@@ -74,6 +79,7 @@ export default function WorksheetCard({ lec, items }) {
     setFiles(fs => (fs || []).filter(x => x.id !== f.id))
     toast(t('Moved to the Drive trash (restorable for 30 days)', 'ย้ายไปถังขยะใน Drive แล้ว (กู้คืนได้ 30 วัน)'))
   }
+  const shown = (files || []).filter(f => only === 'all' || (f.appProperties?.f || '0') === only)
   const url = ws?.open && typeof location !== 'undefined' ? `${location.origin}/sheet?ws=${ws.id}` : ''
   const modeLabel = m => m === 'group' ? t('Groups only', 'รายกลุ่ม') : m === 'person' ? t('Individuals only', 'รายคน') : t('Group or individual', 'ได้ทั้งกลุ่มและรายคน')
 
@@ -85,7 +91,7 @@ export default function WorksheetCard({ lec, items }) {
           <button className="wsqr" onClick={() => setBig(true)} aria-label={t('Enlarge QR', 'ขยาย QR')}><QR text={url} size={150} /></button>
           <div style={{ flex: 1, minWidth: 180 }}>
             <span className="badge ok"><span className="live" style={{ marginRight: 2 }} />{t('Receiving', 'กำลังรับใบงาน')}</span>
-            <div style={{ fontWeight: 700, marginTop: 6, wordBreak: 'break-word' }}>{ws.title}</div>
+            <div style={{ marginTop: 6 }}>{srcs.map((x, k) => <div key={k} style={{ fontWeight: 700, wordBreak: 'break-word' }}>{x.title}</div>)}</div>
             <div className="hint">{modeLabel(ws.mode)}</div>
             <div className="wscount"><b>{files ? files.length : '–'}</b> {t('sent', 'ฉบับ')}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
@@ -95,24 +101,27 @@ export default function WorksheetCard({ lec, items }) {
           </div>
         </div>
         : <>
-          <div className="field"><label htmlFor="wsfile">{t('Worksheet file from this lecture', 'เลือกไฟล์ใบงานจาก lecture นี้')}</label>
-            <select id="wsfile" className="sfield" value={srcId} onChange={e => setSrcId(e.target.value)}>{pdfs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+          <div className="field"><label>{t('Worksheets from this lecture (tick one or more)', 'เลือกใบงานจาก lecture นี้ (เลือกได้หลายใบ)')}</label>
+            <div className="wspick">{pdfs.map(p => <label key={p.id} className={pick.includes(p.id) ? 'on' : ''}>
+              <input type="checkbox" checked={pick.includes(p.id)} onChange={() => toggle(p.id)} /><span className="box"><Icon name="check" size={16} /></span><span className="nm">{p.name}</span></label>)}</div></div>
           <div className="field"><label>{t('Sent as', 'ส่งแบบ')}</label>
             <div className="seg">{['both', 'group', 'person'].map(m => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{modeLabel(m)}</button>)}</div></div>
-          <button className="btn primary block" onClick={start} disabled={!!busy || !src}>{busy === 'open' ? <Spin /> : <Icon name="play" />}{t('Open for students', 'เปิดรับใบงาน')}</button>
+          <button className="btn primary block" onClick={start} disabled={!!busy || !chosen.length}>{busy === 'open' ? <Spin /> : <Icon name="play" />}{chosen.length > 1 ? t(`Open ${chosen.length} worksheets for students`, `เปิดรับใบงาน ${chosen.length} ใบ`) : t('Open for students', 'เปิดรับใบงาน')}</button>
         </>}
       {ws && <>
-        <div className="wsgh"><b>{ws.open ? t('Copies sent in', 'ใบงานที่ส่งเข้ามา') : t('Last session', 'รอบล่าสุด')}{!ws.open && <small> · {ws.title}</small>}</b>
+        <div className="wsgh"><b>{ws.open ? t('Copies sent in', 'ใบงานที่ส่งเข้ามา') : t('Last session', 'รอบล่าสุด')}{!ws.open && <small> · {srcs.map(x => x.title).join(', ')}</small>}</b>
           <button className="icb" onClick={() => refresh()} disabled={loading} aria-label={t('Refresh', 'รีเฟรช')}>{loading ? <Spin /> : <Icon name="sync" />}</button>
           <a className="icb" href={folderUrl(ws.folder)} target="_blank" rel="noreferrer" aria-label={t('Open the folder in Drive', 'เปิดโฟลเดอร์ใน Drive')}><Icon name="drive" /></a></div>
         {files === null ? <div className="empty"><span className="spin" /></div>
           : !files.length ? <div className="empty">{ws.open ? t('Waiting for the first worksheet…', 'รอใบงานฉบับแรก…') : t('No worksheets were sent', 'ไม่มีใบงานส่งเข้ามา')}</div>
-          : <div className="wsgal">{files.slice().reverse().map(f => <button key={f.id} className="wsth" onClick={() => setView(files.indexOf(f))}>
-            <Thumb f={f} /><b>{whoOf(f)}</b><small>{f.appProperties?.kind === 'person' ? t('Individual', 'รายคน') : t('Group', 'กลุ่ม')} · {hm(f.createdTime)}</small></button>)}</div>}
+          : <>{srcs.length > 1 && <div className="chips wsflt">{[['all', t('All', 'ทั้งหมด')], ...srcs.map((x, k) => [String(k), x.title.replace(/\.pdf$/i, '')])].map(([k, l]) =>
+            <button key={k} className={only === k ? 'on' : ''} onClick={() => setOnly(k)}>{l} ({k === 'all' ? files.length : files.filter(f => (f.appProperties?.f || '0') === k).length})</button>)}</div>}
+          <div className="wsgal">{shown.slice().reverse().map(f => <button key={f.id} className="wsth" onClick={() => setView(shown.indexOf(f))}>
+            <Thumb f={f} /><b>{whoOf(f)}</b>{srcs.length > 1 && <small className="wsof">{label(f)}</small>}<small>{f.appProperties?.kind === 'person' ? t('Individual', 'รายคน') : t('Group', 'กลุ่ม')} · {hm(f.createdTime)}</small></button>)}</div></>}
       </>}
     </div>
-    {big && url && <div className="qrbig" role="dialog" onClick={() => setBig(false)}><QR text={url} size={480} /><h3>{t('Scan to open the worksheet', 'สแกนเพื่อเปิดใบงาน')}</h3><p>{ws.title}</p><p>{t('Tap anywhere to close', 'แตะที่ไหนก็ได้เพื่อย่อกลับ')}</p></div>}
-    {view >= 0 && files?.[view] && <SheetViewer files={files} i={view} setI={setView} onClose={() => setView(-1)} onDelete={remove} />}
+    {big && url && <div className="qrbig" role="dialog" onClick={() => setBig(false)}><QR text={url} size={480} /><h3>{t('Scan to open the worksheet', 'สแกนเพื่อเปิดใบงาน')}</h3><p>{srcs.map(x => x.title).join(' · ')}</p><p>{t('Tap anywhere to close', 'แตะที่ไหนก็ได้เพื่อย่อกลับ')}</p></div>}
+    {view >= 0 && shown[view] && <SheetViewer files={shown} label={srcs.length > 1 ? label : null} i={view} setI={setView} onClose={() => setView(-1)} onDelete={remove} />}
   </>)
 }
 
@@ -154,7 +163,7 @@ function Page({ pdf, n, fit, tool }) {
   return <div className="wsvpage" ref={box}><canvas ref={base} /><canvas ref={ink} className="ink" /></div>
 }
 
-function SheetViewer({ files, i, setI, onClose, onDelete }) {
+function SheetViewer({ files, label, i, setI, onClose, onDelete }) {
   const t = useT(), f = files[i]
   const [pdf, setPdf] = useState(null), [err, setErr] = useState(''), [col, setCol] = useState('#ff3b30'), [fit, setFit] = useState({ w: 800, h: 600 }), [del, setDel] = useState(0), [gen, setGen] = useState(0)
   const tool = useRef(col), stage = useRef(null)
@@ -180,7 +189,7 @@ function SheetViewer({ files, i, setI, onClose, onDelete }) {
     <div className="wsv" role="dialog" aria-label={t('Worksheet', 'ใบงาน')}>
       <div className="wsvbar">
         <button onClick={() => go(-1)} aria-label={t('Previous', 'ก่อนหน้า')} disabled={files.length < 2}><Icon name="back" /></button>
-        <div className="wsvt"><b>{whoOf(f)}</b><small>{hm(f.createdTime)} · {i + 1} / {files.length}</small></div>
+        <div className="wsvt"><b>{whoOf(f)}</b><small>{label ? label(f) + ' · ' : ''}{hm(f.createdTime)} · {i + 1} / {files.length}</small></div>
         <button onClick={() => go(1)} aria-label={t('Next', 'ถัดไป')} disabled={files.length < 2}><Icon name="chevron" /></button>
         <span className="sp" />
         {pens.map(([c, l]) => <button key={c} className={col === c ? 'on' : ''} onClick={() => setCol(c)} aria-label={l} aria-pressed={col === c}>{c === 'hl' ? <Icon name="hl" /> : <span className="dot" style={{ background: c }} />}</button>)}
