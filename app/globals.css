@@ -351,3 +351,21 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .wspath{display:flex;gap:8px;align-items:flex-start;font-size:.82rem;color:var(--mut);background:var(--soft);border-radius:10px;padding:8px 10px;margin-bottom:6px;overflow-wrap:anywhere}
 .wspath .ico{flex:none;width:16px;height:16px;margin-top:2px}
 .wsprog{display:flex;justify-content:space-between;gap:8px}.wsprog span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* worksheet pictures: own layer under the writing */
+.wsimgs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.wsimg{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none}
+.wsimg img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.wsimgs.on .wsimg{pointer-events:auto;cursor:move;outline:1px dashed color-mix(in srgb,var(--th) 60%,transparent)}
+.wsimg.sel{outline:2px solid var(--th)!important}
+.wsh{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;border:2.5px solid var(--th);box-shadow:0 1px 4px #0004;touch-action:none;z-index:2}
+.wsh::after{content:'';position:absolute;inset:-10px}
+.wsh.tl{left:0;top:0;cursor:nwse-resize}.wsh.tr{left:100%;top:0;cursor:nesw-resize}.wsh.bl{left:0;top:100%;cursor:nesw-resize}.wsh.br{left:100%;top:100%;cursor:nwse-resize}
+.wsimgbar{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:8px}
+.wsimgbar button{flex:1;min-width:0;min-height:52px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);font-size:.78rem;font-weight:600}
+.wsimgbar button:disabled{opacity:.35}
+.wsimgbar button.del{color:var(--red)}
+.wscrop{display:flex;justify-content:center;padding:16px;background:#1d2028;border-radius:12px;overflow:hidden}
+.wscropbox{position:relative;display:inline-block;touch-action:none;user-select:none;-webkit-user-select:none}
+.wscropbox img{display:block;max-width:100%;max-height:55vh;pointer-events:none;-webkit-user-drag:none}
+.wscropf{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px #000a;cursor:move;touch-action:none}
+.wscropf .wsh{border-color:#fff;background:var(--th)}

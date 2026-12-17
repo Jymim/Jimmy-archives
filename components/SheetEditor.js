@@ -2,6 +2,8 @@
 // Student's phone: the worksheet PDF with a writing layer on top (pen, highlighter, text, picture, eraser, undo).
 // "Save and send" puts the writing onto a copy of the PDF (pdf-lib) and sends it; the teacher's file is never changed.
 // Each page keeps a list of drawing steps, so undo just draws the page again without the last step.
+// Pictures live on their own layer under the writing: in picture mode they can be moved, resized, rotated, cropped
+// and deleted, and the writing stays where it is.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import Sheet from './Sheet'
@@ -16,7 +18,26 @@ const FONT = '"Sarabun", system-ui, sans-serif'
 const COLORS = ['#1f2937', '#2563eb', '#dc2626', '#eab308']
 const NAME = 'ja_ws_name'
 const MAXB = 4_300_000
+const MINP = 40 // smallest picture side, writing-layer pixels
 const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})` }
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x)
+const mid = P => ({ x: (P[0].x + P[1].x) / 2, y: (P[0].y + P[1].y) / 2 })
+let uid = 0
+
+// the cropped part of a picture, ready to show and to draw
+function cut(orig, c, type) {
+  const cv = document.createElement('canvas')
+  cv.width = Math.max(1, Math.round(c.w * orig.width)); cv.height = Math.max(1, Math.round(c.h * orig.height))
+  cv.getContext('2d').drawImage(orig, c.x * orig.width, c.y * orig.height, c.w * orig.width, c.h * orig.height, 0, 0, cv.width, cv.height)
+  return { el: cv, url: cv.toDataURL(type, 0.9) }
+}
+function drawImgs(x, list) {
+  for (const o of list) {
+    x.save(); x.translate(o.cx, o.cy); x.rotate(o.rot * Math.PI / 180)
+    x.drawImage(o.el, -o.w / 2, -o.h / 2, o.w, o.h); x.restore()
+  }
+}
 
 function paint(c, ops, extra) {
   const x = c.getContext('2d')
@@ -32,7 +53,6 @@ function paint(c, ops, extra) {
       for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1])
       x.stroke()
     } else if (o.k === 't') { x.fillStyle = o.c; x.font = `500 ${o.s}px ${FONT}`; x.fillText(o.v, o.x, o.y) }
-    else if (o.k === 'i') x.drawImage(o.el, o.x, o.y, o.w, o.h)
   }
   x.globalCompositeOperation = 'source-over'
 }
@@ -41,7 +61,8 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
   const t = useT()
   const [pdf, setPdf] = useState(null), [err, setErr] = useState(''), [tool, setTool] = useState('pen'), [col, setCol] = useState(COLORS[0]), [zoom, setZoom] = useState(1)
   const [width, setWidth] = useState(0), [dims, setDims] = useState([]), [count, setCount] = useState(0), [send, setSend] = useState(null), [txt, setTxt] = useState(null)
-  const src = useRef(null), ops = useRef([]), hist = useRef([]), inks = useRef([]), bases = useRef([]), wrap = useRef(null), scroller = useRef(null), pending = useRef(null), imgIn = useRef(null), txIn = useRef(null)
+  const [sel, setSel] = useState(null), [crop, setCrop] = useState(null), [, bump] = useState(0)
+  const src = useRef(null), ops = useRef([]), imgs = useRef([]), hist = useRef([]), inks = useRef([]), bases = useRef([]), pages = useRef([]), wrap = useRef(null), scroller = useRef(null), imgIn = useRef(null), txIn = useRef(null), g = useRef(null)
   const st = useRef({}); st.current = { tool, col }
 
   // the worksheet from the server (only while it is open)
@@ -55,7 +76,7 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
       const d = []
       for (let i = 1; i <= p.numPages; i++) { const v = (await p.getPage(i)).getViewport({ scale: 1 }); d.push(v.height / v.width) }
       if (!live) return
-      ops.current = d.map(() => []); setDims(d); setPdf(p)
+      ops.current = d.map(() => []); imgs.current = d.map(() => []); setDims(d); setPdf(p)
     }).catch(e => live && setErr(e.message))
     return () => { live = false }
   }, [ws.id, fi]) // eslint-disable-line
@@ -71,10 +92,82 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
   }, [pdf, width, zoom, dims])
   // warn before leaving with unsent writing
   useEffect(() => { const b = e => { if (count) { e.preventDefault(); e.returnValue = '' } }; addEventListener('beforeunload', b); return () => removeEventListener('beforeunload', b) }, [count])
+  useEffect(() => { if (tool !== 'img') setSel(null) }, [tool])
 
-  const add = (i, o) => { ops.current[i].push(o); hist.current.push(i); setCount(c => c + 1); paint(inks.current[i], ops.current[i]) }
-  function undo() { const i = hist.current.pop(); if (i == null) return; ops.current[i].pop(); paint(inks.current[i], ops.current[i]); setCount(c => c - 1) }
-  function clearAll() { ops.current = ops.current.map(() => []); hist.current = []; inks.current.forEach(c => c && paint(c, [])); setCount(0) }
+  const add = (i, o) => { ops.current[i].push(o); hist.current.push({ i }); setCount(c => c + 1); paint(inks.current[i], ops.current[i]) }
+  function undo() {
+    const e = hist.current.pop(); if (!e) return
+    if (e.imgs) { imgs.current[e.i] = e.imgs; setSel(null); bump(n => n + 1) }
+    else { ops.current[e.i].pop(); paint(inks.current[e.i], ops.current[e.i]) }
+    setCount(c => c - 1)
+  }
+  function clearAll() { ops.current = ops.current.map(() => []); imgs.current = imgs.current.map(() => []); hist.current = []; inks.current.forEach(c => c && paint(c, [])); setSel(null); setCount(0) }
+
+  // ---- pictures ----
+  const findImg = (i, id) => imgs.current[i]?.find(o => o.id === id)
+  function setImg(i, id, patch) { imgs.current[i] = imgs.current[i].map(o => o.id === id ? { ...o, ...patch } : o); bump(n => n + 1) }
+  function imgStep(i, before) { hist.current.push({ i, imgs: before }); setCount(c => c + 1) }
+  function rotateSel() { if (!sel) return; const o = findImg(sel.i, sel.id); if (!o) return; const b = imgs.current[sel.i].slice(); setImg(sel.i, sel.id, { rot: (Math.round(o.rot / 90) * 90 + 90) % 360 }); imgStep(sel.i, b) }
+  function deleteSel() { if (!sel) return; const b = imgs.current[sel.i].slice(); imgs.current[sel.i] = b.filter(o => o.id !== sel.id); imgStep(sel.i, b); setSel(null); bump(n => n + 1) }
+  function applyCrop(c) {
+    const { i, id } = crop, o = findImg(i, id); setCrop(null)
+    if (!o) return
+    const b = imgs.current[i].slice(), { el, url } = cut(o.orig, c, o.type)
+    setImg(i, id, { crop: c, el, url, w: Math.max(MINP, o.w * c.w / o.crop.w), h: Math.max(MINP, o.h * c.h / o.crop.h) })
+    imgStep(i, b)
+  }
+  // a new picture goes in the middle of the page on screen, ready to move
+  function place(orig, type) {
+    let i = 0, best = Infinity
+    pages.current.forEach((p, k) => { if (!p) return; const r = p.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - innerHeight / 2) - (r.top < innerHeight / 2 && r.bottom > innerHeight / 2 ? 1e6 : 0); if (d < best) { best = d; i = k } })
+    const pr = pages.current[i]?.getBoundingClientRect(), H = INK * dims[i]
+    const k = pr ? INK / pr.width : 1
+    let cy = pr ? (innerHeight / 2 - pr.top) * k : H / 2
+    let w = INK * 0.45, h = w * orig.height / orig.width
+    if (h > H * 0.5) { h = H * 0.5; w = h * orig.width / orig.height }
+    cy = Math.min(Math.max(cy, h / 2), H - h / 2)
+    const c = { x: 0, y: 0, w: 1, h: 1 }, o = { id: ++uid, orig, type, crop: c, ...cut(orig, c, type), cx: INK / 2, cy, w, h, rot: 0 }
+    const b = imgs.current[i].slice(); imgs.current[i] = [...b, o]; imgStep(i, b)
+    setTool('img'); setSel({ i, id: o.id }); bump(n => n + 1)
+    toast(t('Drag to move, pull a corner to resize, two fingers to rotate', 'ลากเพื่อย้าย ลากมุมเพื่อย่อ/ขยาย ใช้สองนิ้วหมุนได้'))
+  }
+  // dragging a picture: one finger moves, a corner resizes, two fingers resize and rotate
+  function gDown(e, i, id, corner) {
+    if (st.current.tool !== 'img') return
+    e.stopPropagation(); e.preventDefault()
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
+    if (!sel || sel.id !== id) setSel({ i, id })
+    let s = g.current
+    if (!s || s.id !== id) s = g.current = { i, id, before: imgs.current[i].slice(), pts: new Map(), moved: false }
+    s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    s.corner = !!corner && s.pts.size === 1
+    s.o = { ...findImg(i, id) }; s.start = new Map(s.pts)
+  }
+  function gMove(e) {
+    const s = g.current; if (!s || !s.pts.has(e.pointerId)) return
+    e.preventDefault()
+    s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const r = pages.current[s.i].getBoundingClientRect(), k = INK / r.width, o = s.o
+    const P = [...s.pts.values()], S = [...s.start.values()]
+    const fit = f => Math.min(Math.max(f, MINP / Math.min(o.w, o.h)), INK * 1.5 / Math.max(o.w, o.h))
+    let p
+    if (P.length >= 2) {
+      const f = fit(dist(P[0], P[1]) / Math.max(1, dist(S[0], S[1]))), m0 = mid(S), m1 = mid(P)
+      p = { w: o.w * f, h: o.h * f, rot: o.rot + (ang(P[0], P[1]) - ang(S[0], S[1])) * 180 / Math.PI, cx: o.cx + (m1.x - m0.x) * k, cy: o.cy + (m1.y - m0.y) * k }
+    } else if (s.corner) {
+      const c = { x: r.left + o.cx / k, y: r.top + o.cy / k }, f = fit(dist(c, P[0]) / Math.max(1, dist(c, S[0])))
+      p = { w: o.w * f, h: o.h * f }
+    } else p = { cx: o.cx + (P[0].x - S[0].x) * k, cy: o.cy + (P[0].y - S[0].y) * k }
+    if (p.cx != null) { p.cx = Math.min(Math.max(p.cx, 0), INK); p.cy = Math.min(Math.max(p.cy, 0), INK * dims[s.i]) }
+    s.moved = true; setImg(s.i, s.id, p)
+  }
+  function gUp(e) {
+    const s = g.current; if (!s || !s.pts.has(e.pointerId)) return
+    s.pts.delete(e.pointerId)
+    if (s.pts.size) { s.o = { ...findImg(s.i, s.id) }; s.start = new Map(s.pts); s.corner = false; return }
+    g.current = null
+    if (s.moved) imgStep(s.i, s.before)
+  }
 
   // pointer handling for one page: one finger writes, two fingers scroll
   const bind = useCallback((i, c) => {
@@ -85,7 +178,7 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
     const avg = () => { let x = 0, y = 0; pts.forEach(p => { x += p.x; y += p.y }); return { x: x / pts.size, y: y / pts.size } }
     c.addEventListener('pointerdown', e => {
       const { tool, col } = st.current
-      if (tool === 'hand') return
+      if (tool === 'hand' || tool === 'img') return
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
       try { c.setPointerCapture(e.pointerId) } catch {}
       if (pts.size >= 2) { cur = null; paint(c, ops.current[i]); pan = avg(); return }
@@ -120,10 +213,6 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
         if (el) { el.value = ''; el.style.left = e.clientX + 'px'; el.style.top = (e.clientY - 16) + 'px'; el.focus() } // focus now, inside the tap (iPhone keyboard)
         setTxt({ i, x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, col })
       }
-      else if (tool === 'img' && pending.current) {
-        const el = pending.current, w = INK * 0.45, h = w * el.height / el.width, [x, y] = at(e)
-        add(i, { k: 'i', el, x: x - w / 2, y: y - h / 2, w, h }); pending.current = null; setTool('pen')
-      }
     }
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', e => { cur = null; paint(c, ops.current[i]); end(e) })
   }, []) // eslint-disable-line
@@ -143,22 +232,28 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
       const s = Math.min(1, 1200 / Math.max(im.width, im.height)), cv = document.createElement('canvas')
       cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height)
       URL.revokeObjectURL(im.src)
-      pending.current = cv; setTool('img'); toast(t('Tap where the picture should go', 'แตะตรงที่จะวางรูป'))
+      place(cv, f.type === 'image/png' || f.type === 'image/gif' || f.type === 'image/webp' ? 'image/png' : 'image/jpeg')
     }
     im.onerror = () => toast(t('This picture cannot be opened', 'เปิดรูปนี้ไม่ได้'))
     im.src = URL.createObjectURL(f)
   }
 
-  // writing → onto a copy of the PDF
+  // pictures, then the writing on top → onto a copy of the PDF
   async function build() {
     const { PDFDocument, degrees } = await import('pdf-lib')
     const doc = await PDFDocument.load(src.current.slice(0), { ignoreEncryption: true })
-    const pages = doc.getPages()
-    for (let i = 0; i < pages.length; i++) {
-      if (!ops.current[i]?.length) continue
-      const blob = await new Promise(r => inks.current[i].toBlob(r, 'image/png'))
+    const pgs = doc.getPages()
+    for (let i = 0; i < pgs.length; i++) {
+      const pics = imgs.current[i] || []
+      if (!ops.current[i]?.length && !pics.length) continue
+      let cv = inks.current[i]
+      if (pics.length) {
+        const m = document.createElement('canvas'); m.width = cv.width; m.height = cv.height
+        const x = m.getContext('2d'); drawImgs(x, pics); x.drawImage(cv, 0, 0); cv = m
+      }
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png'))
       const img = await doc.embedPng(await blob.arrayBuffer())
-      const pg = pages[i], b = pg.getCropBox(), rot = ((pg.getRotation().angle % 360) + 360) % 360
+      const pg = pgs[i], b = pg.getCropBox(), rot = ((pg.getRotation().angle % 360) + 360) % 360
       const side = rot === 90 || rot === 270
       const W = side ? b.height : b.width, H = side ? b.width : b.height
       const at = { 0: [b.x, b.y], 90: [b.x + b.width, b.y], 180: [b.x + b.width, b.y + b.height], 270: [b.x, b.y + b.height] }[rot] || [b.x, b.y]
@@ -169,11 +264,14 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
 
   if (err) return <div className="card wait"><h3>{err}</h3></div>
   if (!pdf) return <div className="card wait"><Spin /> {t('Opening the worksheet…', 'กำลังเปิดใบงาน…')}</div>
-  const tools = [['pen', 'pen', t('Pen', 'ปากกา')], ['hl', 'hl', t('Highlighter', 'ไฮไลต์')], ['text', 'text', t('Type text', 'พิมพ์ข้อความ')], ['img', 'image', t('Add a picture', 'ใส่รูป')], ['er', 'eraser', t('Eraser', 'ยางลบ')], ['hand', 'hand', t('Scroll', 'เลื่อนหน้า')]]
+  const picMode = tool === 'img', hasPics = imgs.current.some(a => a.length)
+  const written = ops.current.some(a => a.length) || hasPics
+  const tools = [['pen', 'pen', t('Pen', 'ปากกา')], ['hl', 'hl', t('Highlighter', 'ไฮไลต์')], ['text', 'text', t('Type text', 'พิมพ์ข้อความ')], ['img', 'image', t('Pictures', 'รูปภาพ')], ['er', 'eraser', t('Eraser', 'ยางลบ')], ['hand', 'hand', t('Scroll', 'เลื่อนหน้า')]]
+  const sc = Math.round((width || 1) * zoom) / INK
   return (<>
     <div className="wstools">
       {tools.map(([k, ic, l]) => <button key={k} className={tool === k ? 'on' : ''} aria-label={l} title={l} aria-pressed={tool === k}
-        onClick={() => { if (k === 'img') return imgIn.current.click(); setTool(k); if (k === 'hl' && col === COLORS[0]) setCol(COLORS[3]); if (k === 'text') toast(t('Tap on the worksheet to type', 'แตะบนใบงานเพื่อพิมพ์')) }}><Icon name={ic} /></button>)}
+        onClick={() => { if (k === 'img' && !hasPics) return imgIn.current.click(); setTool(k); if (k === 'hl' && col === COLORS[0]) setCol(COLORS[3]); if (k === 'text') toast(t('Tap on the worksheet to type', 'แตะบนใบงานเพื่อพิมพ์')) }}><Icon name={ic} /></button>)}
       <button onClick={undo} disabled={!count} aria-label={t('Undo', 'ย้อนกลับ')}><Icon name="undo" /></button>
       <i className="sep" />
       {COLORS.map(c => <button key={c} className={col === c ? 'on' : ''} onClick={() => setCol(c)} aria-label={c} aria-pressed={col === c}><span className="dot" style={{ background: c }} /></button>)}
@@ -182,22 +280,86 @@ export default function SheetEditor({ ws, fi = 0, base, onSent }) {
       <button onClick={() => setZoom(z => Math.min(2.5, z + 0.5))} disabled={zoom >= 2.5} aria-label={t('Zoom in', 'ขยาย')}><Icon name="zin" /></button>
     </div>
     <input ref={imgIn} type="file" accept="image/*" hidden onChange={pickImage} />
-    <div className="hint" style={{ margin: '0 2px 8px' }}>{t('One finger writes, two fingers scroll (or use the hand).', 'นิ้วเดียวเขียน สองนิ้วเลื่อนหน้า (หรือกดรูปมือ)')}</div>
+    <div className="hint" style={{ margin: '0 2px 8px' }}>{picMode
+      ? t('Tap a picture to choose it. Drag to move, pull a corner to resize, two fingers to rotate.', 'แตะรูปเพื่อเลือก ลากเพื่อย้าย ลากมุมเพื่อย่อ/ขยาย ใช้สองนิ้วหมุนหรือย่อขยาย')
+      : t('One finger writes, two fingers scroll (or use the hand).', 'นิ้วเดียวเขียน สองนิ้วเลื่อนหน้า (หรือกดรูปมือ)')}</div>
     <div ref={wrap} style={{ width: '100%' }}>
       <div ref={scroller} className="wspaper">
-        {dims.map((r, i) => <div key={i} className="wspage" style={{ width: Math.round((width || 1) * zoom), height: Math.round((width || 1) * zoom * r) }}>
+        {dims.map((r, i) => <div key={i} ref={el => { pages.current[i] = el }} className="wspage" style={{ width: Math.round((width || 1) * zoom), height: Math.round((width || 1) * zoom * r) }}
+          onPointerDown={() => picMode && !g.current && setSel(null)}>
           <canvas ref={el => { bases.current[i] = el }} />
-          <canvas ref={el => { inks.current[i] = el; bind(i, el) }} className="ink" width={INK} height={Math.round(INK * r)} style={{ touchAction: tool === 'hand' ? 'pan-x pan-y' : 'none', cursor: tool === 'hand' ? 'grab' : 'crosshair' }} />
+          <div className={'wsimgs' + (picMode ? ' on' : '')}>
+            {(imgs.current[i] || []).map(o => {
+              const on = sel && sel.i === i && sel.id === o.id
+              return <div key={o.id} className={'wsimg' + (on ? ' sel' : '')}
+                style={{ left: (o.cx - o.w / 2) * sc, top: (o.cy - o.h / 2) * sc, width: o.w * sc, height: o.h * sc, transform: `rotate(${o.rot}deg)` }}
+                onPointerDown={e => gDown(e, i, o.id)} onPointerMove={gMove} onPointerUp={gUp} onPointerCancel={gUp}>
+                <img src={o.url} alt="" draggable={false} />
+                {on && ['tl', 'tr', 'bl', 'br'].map(q => <span key={q} className={'wsh ' + q} onPointerDown={e => gDown(e, i, o.id, true)} />)}
+              </div>
+            })}
+          </div>
+          <canvas ref={el => { inks.current[i] = el; bind(i, el) }} className="ink" width={INK} height={Math.round(INK * r)} style={{ pointerEvents: picMode ? 'none' : 'auto', touchAction: tool === 'hand' ? 'pan-x pan-y' : 'none', cursor: tool === 'hand' ? 'grab' : 'crosshair' }} />
         </div>)}
       </div>
     </div>
     <input ref={txIn} className={'wstx' + (txt ? ' on' : '')} style={{ color: txt?.col }} placeholder={t('Type here', 'พิมพ์ข้อความ')} aria-label={t('Text', 'ข้อความ')}
       onBlur={commitText} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} />
     <div className="wsbot">
-      <button className="btn primary block" onClick={() => setSend({ step: 'form' })}><Icon name="send" />{t('Save and send', 'บันทึกและส่ง')}</button>
+      {picMode && <div className="wsimgbar">
+        <button onClick={() => imgIn.current.click()}><Icon name="plus" /><span>{t('Add', 'เพิ่มรูป')}</span></button>
+        <button onClick={() => setCrop(sel)} disabled={!sel}><Icon name="crop" /><span>{t('Crop', 'ตัดขอบ')}</span></button>
+        <button onClick={rotateSel} disabled={!sel}><Icon name="rotate" /><span>{t('Rotate', 'หมุน')}</span></button>
+        <button onClick={deleteSel} disabled={!sel} className="del"><Icon name="trash" /><span>{t('Delete', 'ลบ')}</span></button>
+        <button onClick={() => setTool('pen')}><Icon name="check" /><span>{t('Done', 'เสร็จ')}</span></button>
+      </div>}
+      <button className="btn primary block" onClick={() => { setSel(null); setSend({ step: 'form' }) }}><Icon name="send" />{t('Save and send', 'บันทึกและส่ง')}</button>
     </div>
-    {send && <SendSheet ws={ws} fi={fi} base={base} build={build} count={count} onClose={() => setSend(null)} onFresh={() => { clearAll(); setSend(null) }} onSent={onSent} />}
+    {crop && findImg(crop.i, crop.id) && <CropSheet o={findImg(crop.i, crop.id)} onApply={applyCrop} onClose={() => setCrop(null)} />}
+    {send && <SendSheet ws={ws} fi={fi} base={base} build={build} count={written ? 1 : 0} onClose={() => setSend(null)} onFresh={() => { clearAll(); setSend(null) }} onSent={onSent} />}
   </>)
+}
+
+// crop: the whole picture with a frame; drag the frame or its corners
+function CropSheet({ o, onApply, onClose }) {
+  const t = useT()
+  const [c, setC] = useState(o.crop), box = useRef(null), d = useRef(null)
+  const [full] = useState(() => o.orig.toDataURL(o.type, 0.85))
+  function down(e, q) {
+    e.stopPropagation(); e.preventDefault()
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
+    d.current = { q, x: e.clientX, y: e.clientY, c: { ...c }, id: e.pointerId }
+  }
+  function move(e) {
+    const s = d.current; if (!s || s.id !== e.pointerId) return
+    const r = box.current.getBoundingClientRect(), dx = (e.clientX - s.x) / r.width, dy = (e.clientY - s.y) / r.height, m = 0.08, o0 = s.c
+    let { x, y, w, h } = o0
+    if (s.q === 'mv') { x = Math.min(Math.max(o0.x + dx, 0), 1 - w); y = Math.min(Math.max(o0.y + dy, 0), 1 - h) }
+    else {
+      if (s.q.includes('l')) { x = Math.min(Math.max(o0.x + dx, 0), o0.x + o0.w - m); w = o0.x + o0.w - x }
+      if (s.q.includes('r')) w = Math.min(Math.max(o0.w + dx, m), 1 - o0.x)
+      if (s.q.includes('t')) { y = Math.min(Math.max(o0.y + dy, 0), o0.y + o0.h - m); h = o0.y + o0.h - y }
+      if (s.q.includes('b')) h = Math.min(Math.max(o0.h + dy, m), 1 - o0.y)
+    }
+    setC({ x, y, w, h })
+  }
+  const up = e => { if (d.current?.id === e.pointerId) d.current = null }
+  const pc = v => (v * 100) + '%'
+  return <Sheet title={t('Crop picture', 'ตัดขอบรูป')} onClose={onClose}>
+    <div className="wscrop">
+      <div ref={box} className="wscropbox">
+        <img src={full} alt="" draggable={false} />
+        <div className="wscropf" style={{ left: pc(c.x), top: pc(c.y), width: pc(c.w), height: pc(c.h) }}
+          onPointerDown={e => down(e, 'mv')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          {['tl', 'tr', 'bl', 'br'].map(q => <span key={q} className={'wsh ' + q} onPointerDown={e => down(e, q)} />)}
+        </div>
+      </div>
+    </div>
+    <div className="row2" style={{ marginTop: 12 }}>
+      <button className="btn" onClick={() => setC({ x: 0, y: 0, w: 1, h: 1 })}>{t('Reset', 'คืนรูปเต็ม')}</button>
+      <button className="btn primary" onClick={() => onApply(c)}><Icon name="check" />{t('Use this crop', 'ใช้ขนาดนี้')}</button>
+    </div>
+  </Sheet>
 }
 
 function SendSheet({ ws, fi, base, build, count, onClose, onFresh, onSent }) {

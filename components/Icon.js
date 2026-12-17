@@ -55,6 +55,8 @@ const P = {
   zin: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4M8 11h6M11 8v6" /></>,
   zout: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4M8 11h6" /></>,
   sheet: <><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>,
+  crop: <path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14" />,
+  rotate: <><path d="M20 12a8 8 0 11-2.3-5.7" /><path d="M20 4v5h-5" /></>,
   stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
 }
 export default function Icon({ name, size }) {
