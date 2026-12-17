@@ -1,7 +1,7 @@
 'use client'
 // Admin, Live page: worksheet card under the slides. Tick one or more PDFs of this lecture → open → QR for students →
 // copies arrive in a gallery → tap one to show it full screen and write on it (the writing is only on screen, never saved).
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Icon from '../Icon'
 import { Spin } from '../Spin'
@@ -129,49 +129,111 @@ export default function WorksheetCard({ lec, items }) {
   </>)
 }
 
-// one copy at a time, full screen, pages one under another; pen / highlighter drawn only on the screen
-function Page({ pdf, n, fit, tool }) {
-  const base = useRef(null), ink = useRef(null), box = useRef(null)
+// one copy at a time, full screen, pages one under another; pen / highlighter drawn only on the screen.
+// Zoom: pinch with two fingers (or a trackpad, or Ctrl + mouse wheel), the + / − buttons, or the + / − keys.
+// The writing layer keeps one size whatever the zoom, so zooming never loses what was written.
+const ZMAX = 4
+function Page({ pdf, n, fit, zoom, reg }) {
+  const base = useRef(null), ink = useRef(null), box = useRef(null), [ratio, setRatio] = useState(null)
+  useEffect(() => { let live = true; pdf.getPage(n).then(pg => { const v = pg.getViewport({ scale: 1 }); live && setRatio(v.height / v.width) }).catch(() => {}); return () => { live = false } }, [pdf, n])
+  const w0 = ratio ? Math.min(fit.w, fit.h / ratio) : 0, w = Math.round(w0 * zoom)
   useEffect(() => {
-    let live = true
-    const draw = async () => {
-      const el = box.current; if (!el) return
-      const pg = await pdf.getPage(n), v = pg.getViewport({ scale: 1 })
-      const w = Math.min(fit.w, fit.h * v.width / v.height)
-      await drawPage(pdf, n, base.current, w)
-      if (!live) return
-      const c = ink.current, dpr = Math.min(window.devicePixelRatio || 1, 2)
-      c.width = Math.round(w * dpr); c.height = Math.round(w * v.height / v.width * dpr)
-      el.style.width = w + 'px'
-    }
-    draw().catch(() => {})
-    return () => { live = false }
-  }, [pdf, n, fit.w, fit.h])
-  useEffect(() => {
-    const c = ink.current; if (!c) return
-    let d = null
-    const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height] }
-    const down = e => { d = pt(e); c.setPointerCapture(e.pointerId) }
-    const move = e => {
-      if (!d) return
-      const x = c.getContext('2d'), p = pt(e), k = c.width / 600
-      x.lineCap = x.lineJoin = 'round'
-      if (tool.current === 'hl') { x.strokeStyle = 'rgba(255,214,0,.35)'; x.lineWidth = 16 * k } else { x.strokeStyle = tool.current; x.lineWidth = 3 * k }
-      x.beginPath(); x.moveTo(...d); x.lineTo(...p); x.stroke(); d = p
-    }
-    const up = () => { d = null }
-    c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up)
-    c.clearInk = () => c.getContext('2d').clearRect(0, 0, c.width, c.height)
-    return () => { c.removeEventListener('pointerdown', down); c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up) }
-  }, [tool])
-  return <div className="wsvpage" ref={box}><canvas ref={base} /><canvas ref={ink} className="ink" /></div>
+    if (!w0) return
+    const c = ink.current, k = Math.min(window.devicePixelRatio || 1, 2) * 1.5
+    c.width = Math.round(w0 * k); c.height = Math.round(w0 * ratio * k)
+  }, [w0, ratio])
+  useEffect(() => { if (!w) return; const h = setTimeout(() => drawPage(pdf, n, base.current, w).catch(() => {}), 120); return () => clearTimeout(h) }, [pdf, n, w])
+  useEffect(() => { reg(n, box.current, ink.current); return () => reg(n, null, null) }, [n, reg])
+  return <div className="wsvpage" ref={box} style={w ? { width: w, height: Math.round(w * ratio) } : { width: Math.round(fit.w * 0.6), height: Math.round(fit.h * 0.8) }}>
+    <canvas ref={base} className="pg" /><canvas ref={ink} className="ink" /></div>
 }
 
 function SheetViewer({ files, label, i, setI, onClose, onDelete }) {
   const t = useT(), f = files[i]
   const [pdf, setPdf] = useState(null), [err, setErr] = useState(''), [col, setCol] = useState('#ff3b30'), [fit, setFit] = useState({ w: 800, h: 600 }), [del, setDel] = useState(0), [gen, setGen] = useState(0)
-  const tool = useRef(col), stage = useRef(null)
-  tool.current = col
+  const [zoom, setZoom] = useState(1)
+  const tool = useRef(col), stage = useRef(null), zr = useRef(1), pages = useRef(new Map()), g = useRef({ pts: new Map(), draw: null, pz: null })
+  tool.current = col; zr.current = zoom
+  const reg = useCallback((n, box, ink) => { if (box) pages.current.set(n, { box, ink }); else pages.current.delete(n) }, [])
+  useEffect(() => { if (stage.current) stage.current.scrollTop = 0 }, [f.id])
+
+  // zoom keeps the point under the fingers (or the mouse) in the same place on screen
+  function anchor(cx, cy, d0) {
+    let best = null, bd = Infinity
+    pages.current.forEach(({ box }, n) => { const r = box.getBoundingClientRect(), d = cy < r.top ? r.top - cy : cy > r.bottom ? cy - r.bottom : 0; if (d < bd) { bd = d; best = { n, r } } })
+    if (!best) return null
+    const { n, r } = best
+    return { n, cx, cy, fx: (cx - r.left) / r.width, fy: (cy - r.top) / r.height, z0: zr.current, d0 }
+  }
+  function align() {
+    const p = g.current.pz, el = p && pages.current.get(p.n)?.box, st = stage.current; if (!el || !st) return
+    const r = el.getBoundingClientRect()
+    st.scrollLeft += r.left + p.fx * r.width - p.cx; st.scrollTop += r.top + p.fy * r.height - p.cy
+    const r2 = el.getBoundingClientRect(); p.fx = (p.cx - r2.left) / r2.width; p.fy = (p.cy - r2.top) / r2.height
+  }
+  const alignRef = useRef(align); alignRef.current = align
+  useLayoutEffect(() => { if (g.current.pz) { align(); if (g.current.pz.once) g.current.pz = null } }, [zoom]) // eslint-disable-line
+  const zoomTo = (z, cx, cy) => {
+    z = Math.min(ZMAX, Math.max(1, Math.round(z * 20) / 20)); if (z === zr.current) return
+    const st = stage.current?.getBoundingClientRect()
+    if (!g.current.pts.size && st) { const a = anchor(cx ?? st.left + st.width / 2, cy ?? st.top + st.height / 2, 0); if (a) g.current.pz = { ...a, once: true } }
+    zr.current = z; setZoom(z)
+  }
+  const zoomRef = useRef(zoomTo); zoomRef.current = zoomTo
+
+  // pointers: one finger / pen writes on a page (or scrolls on the dark area); two fingers scroll and pinch to zoom
+  const avg = () => { let x = 0, y = 0; g.current.pts.forEach(p => { x += p.x; y += p.y }); const k = g.current.pts.size; return { x: x / k, y: y / k } }
+  const spread = () => { const [a, b] = [...g.current.pts.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0 }
+  const startPan = () => { const a = avg(); g.current.pz = anchor(a.x, a.y, spread()) }
+  const ptOn = (c, x, y) => { const r = c.getBoundingClientRect(); return [(x - r.left) * c.width / r.width, (y - r.top) * c.height / r.height] }
+  function stroke(d, upTo) {
+    const x = d.c.getContext('2d'), k = d.c.width / 600
+    x.lineCap = x.lineJoin = 'round'
+    if (d.col === 'hl') { x.strokeStyle = 'rgba(255,214,0,.35)'; x.lineWidth = 16 * k } else { x.strokeStyle = d.col; x.lineWidth = 3 * k }
+    for (; d.done < upTo; d.done++) { const a = d.p[d.done], b = d.p[d.done + 1]; if (!b) break; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke() }
+  }
+  function pDown(e) {
+    const s = g.current
+    s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    try { stage.current.setPointerCapture(e.pointerId) } catch {}
+    if (s.pts.size >= 2) { s.draw = null; startPan(); return }
+    const c = e.target?.classList?.contains('ink') ? e.target : null
+    // writing waits a moment, so a two-finger pinch does not leave a mark from the first finger
+    if (c) s.draw = { id: e.pointerId, c, col: tool.current, p: [ptOn(c, e.clientX, e.clientY)], done: 0, t0: Date.now() }
+    else startPan()
+  }
+  function pMove(e) {
+    const s = g.current; if (!s.pts.has(e.pointerId)) return
+    s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (s.pz && !s.draw) {
+      const a = avg(); s.pz.cx = a.x; s.pz.cy = a.y
+      if (s.pz.d0 && s.pts.size >= 2) {
+        const z = Math.min(ZMAX, Math.max(1, Math.round(s.pz.z0 * spread() / s.pz.d0 * 20) / 20))
+        if (z !== zr.current) { zr.current = z; setZoom(z); return }
+      }
+      return alignRef.current()
+    }
+    const d = s.draw; if (!d || d.id !== e.pointerId) return
+    d.p.push(ptOn(d.c, e.clientX, e.clientY))
+    if (Date.now() - d.t0 > 70) stroke(d, d.p.length - 1)
+  }
+  function pUp(e) {
+    const s = g.current; if (!s.pts.has(e.pointerId)) return
+    s.pts.delete(e.pointerId)
+    if (s.draw?.id === e.pointerId) { const d = s.draw; s.draw = null; if (d.p.length === 1) d.p.push([d.p[0][0] + 0.1, d.p[0][1] + 0.1]); stroke(d, d.p.length - 1); return }
+    if (s.pts.size && s.pz) startPan()
+    if (!s.pts.size) s.pz = null
+  }
+  // trackpad pinch / Ctrl + wheel (computers), Safari's own pinch events
+  useEffect(() => {
+    const el = stage.current; if (!el) return
+    const wheel = e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomRef.current(zr.current * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY) }
+    let gz = 1
+    const gs = e => { e.preventDefault(); gz = zr.current }
+    const gc = e => { e.preventDefault(); if (!g.current.pts.size) zoomRef.current(gz * e.scale, e.clientX, e.clientY) }
+    el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('gesturestart', gs); el.addEventListener('gesturechange', gc)
+    return () => { el.removeEventListener('wheel', wheel); el.removeEventListener('gesturestart', gs); el.removeEventListener('gesturechange', gc) }
+  }, [])
   useEffect(() => { setPdf(null); setErr(''); setDel(0); let live = true; pdfOf(f.id).then(p => live && setPdf(p)).catch(e => live && setErr(e.message)); return () => { live = false } }, [f.id])
   useEffect(() => {
     const m = () => { const el = stage.current; if (el) setFit({ w: el.clientWidth - 16, h: el.clientHeight - 16 }) }
@@ -180,7 +242,7 @@ function SheetViewer({ files, label, i, setI, onClose, onDelete }) {
   useEffect(() => { document.documentElement.requestFullscreen?.().catch(() => {}); return () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) } }, [])
   const go = d => setI((i + d + files.length) % files.length)
   useEffect(() => {
-    const k = e => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'Escape') onClose() }
+    const k = e => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'Escape') onClose(); else if (e.key === '+' || e.key === '=') zoomTo(zoom + 0.5); else if (e.key === '-') zoomTo(zoom - 0.5); else if (e.key === '0') zoomTo(1) }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }) // eslint-disable-line
   async function delNow() {
@@ -197,13 +259,18 @@ function SheetViewer({ files, label, i, setI, onClose, onDelete }) {
         <button onClick={() => go(1)} aria-label={t('Next', 'ถัดไป')} disabled={files.length < 2}><Icon name="chevron" /></button>
         <span className="sp" />
         {pens.map(([c, l]) => <button key={c} className={col === c ? 'on' : ''} onClick={() => setCol(c)} aria-label={l} aria-pressed={col === c}>{c === 'hl' ? <Icon name="hl" /> : <span className="dot" style={{ background: c }} />}</button>)}
+        <i className="vsep" />
+        <button onClick={() => zoomTo(zoom - 0.5)} disabled={zoom <= 1} aria-label={t('Zoom out', 'ย่อ')}><Icon name="zout" /></button>
+        <button className="zpct" onClick={() => zoomTo(1)} disabled={zoom === 1} aria-label={t('Fit to screen', 'พอดีจอ')} title={t('Fit to screen', 'พอดีจอ')}>{Math.round(zoom * 100)}%</button>
+        <button onClick={() => zoomTo(zoom + 0.5)} disabled={zoom >= ZMAX} aria-label={t('Zoom in', 'ขยาย')}><Icon name="zin" /></button>
+        <i className="vsep" />
         <button onClick={() => setGen(g => g + 1)} aria-label={t('Clear the writing', 'ล้างที่เขียน')}><Icon name="eraser" /></button>
         <button className={del ? 'warn' : ''} onClick={delNow} disabled={del === 2} aria-label={t('Delete this copy', 'ลบไฟล์นี้')}>{del === 2 ? <Spin /> : <Icon name="trash" />}{del === 1 && t('Confirm delete', 'ยืนยันลบ')}</button>
         <button onClick={onClose} aria-label={t('Close', 'ปิด')}><Icon name="x" /></button>
       </div>
-      <div className="wsvstage" ref={stage}>
+      <div className="wsvstage" ref={stage} onPointerDown={pDown} onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={pUp}>
         {err ? <div className="empty" style={{ color: '#ddd' }}>{err}</div> : !pdf ? <div className="empty"><span className="spin" /></div>
-          : Array.from({ length: pdf.numPages }, (_, k) => <Page key={`${f.id}-${k}-${gen}`} pdf={pdf} n={k + 1} fit={fit} tool={tool} />)}
+          : Array.from({ length: pdf.numPages }, (_, k) => <Page key={`${f.id}-${k}-${gen}`} pdf={pdf} n={k + 1} fit={fit} zoom={zoom} reg={reg} />)}
       </div>
     </div>
   )
