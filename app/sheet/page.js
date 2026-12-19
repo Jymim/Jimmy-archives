@@ -5,7 +5,7 @@ import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Icon from '@/components/Icon'
 import { useT } from '@/components/Lang'
-import SheetEditor from '@/components/SheetEditor'
+import SheetSend from '@/components/SheetSend'
 import { useDocLive } from '@/lib/game'
 import { srcsOf } from '@/lib/worksheet'
 
@@ -27,8 +27,8 @@ function Page() {
   </>
   return <>{head}
     <div className="hostc" style={{ padding: '12px 16px' }}><Icon name="sheet" /><div style={{ flex: 1, minWidth: 0 }}><small><span className="live" />{t('Receiving now', 'กำลังเปิดรับ')}</small><b style={{ display: 'block', wordBreak: 'break-word' }}>{srcs[cur].title}</b></div>
-      {srcs.length > 1 && <button className="btn sm" onClick={() => (window.confirm?.(t('Leave this worksheet? Unsent writing will be lost.', 'ออกจากใบงานนี้? สิ่งที่เขียนแต่ยังไม่ส่งจะหายไป')) ?? true) && setFi(null)}><Icon name="back" />{t('Other worksheets', 'ใบงานอื่น')}</button>}</div>
-    <SheetEditor key={`${ws.id}-${cur}`} ws={ws} fi={cur} base={srcs[cur].base} />
+      {srcs.length > 1 && <button className="btn sm" onClick={() => setFi(null)}><Icon name="back" />{t('Other worksheets', 'ใบงานอื่น')}</button>}</div>
+    <SheetSend key={`${ws.id}-${cur}`} ws={ws} fi={cur} base={srcs[cur].base} />
   </>
 }
 export default function Sheet() { return <Suspense fallback={<div className="pageload"><span className="spin" /></div>}><Page /></Suspense> }

@@ -316,17 +316,8 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .wsvstage>.wsvpage{margin:0 auto}.wsvpage>canvas.pg{position:absolute;inset:0;width:100%!important;height:100%!important}
 .wsvbar .vsep{width:1px;height:26px;background:#ffffff26;margin:0 2px}.wsvbar .zpct{font-size:.85rem;min-width:56px}
 .wsvpage{position:relative;background:#fff;flex:none;box-shadow:0 4px 20px #0006}
-.wsvpage canvas{display:block}.wsvpage .ink,.wspage .ink{position:absolute;inset:0;width:100%!important;height:100%!important}
+.wsvpage canvas{display:block}.wsvpage .ink{position:absolute;inset:0;width:100%!important;height:100%!important}
 .wsvpage .ink{touch-action:none;cursor:crosshair}.wsvstage>.empty{margin:auto}
-.wstools{position:sticky;top:0;z-index:5;display:flex;gap:4px;overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:8px}
-.wstools button{flex:none;width:44px;height:44px;border-radius:11px;display:grid;place-items:center;color:var(--mut)}
-.wstools button.on{background:var(--soft);color:var(--th);box-shadow:0 0 0 1.5px var(--th) inset}.wstools button:disabled{opacity:.4}
-.wstools .sep{flex:none;width:1px;background:var(--line);margin:6px 2px}
-.wspaper{overflow-x:auto;background:color-mix(in srgb,var(--mut) 14%,transparent);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:10px}
-.wspage{position:relative;background:#fff;flex:none;box-shadow:0 2px 8px #0002}
-.wspage>canvas:first-child{position:absolute;inset:0;width:100%!important;height:100%!important}
-.wstx{position:fixed;left:-9999px;top:0;opacity:0;z-index:30;font-size:16px;min-width:140px;max-width:80%;border:1.5px dashed var(--th);border-radius:6px;background:#fffffff0;padding:3px 6px}.wstx.on{opacity:1}
-.wsbot{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
 .wsfn{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:.9rem;overflow-wrap:anywhere}
 .wsdone{text-align:center}.wsdone .ok{width:60px;height:60px;border-radius:50%;background:var(--oksoft);color:var(--ok);display:grid;place-items:center;margin:4px auto 10px}.wsdone .wsfn{margin-bottom:8px}
 /* per-file Public / Private switch at the end of a file card */
@@ -356,27 +347,6 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .wspath{display:flex;gap:8px;align-items:flex-start;font-size:.82rem;color:var(--mut);background:var(--soft);border-radius:10px;padding:8px 10px;margin-bottom:6px;overflow-wrap:anywhere}
 .wspath .ico{flex:none;width:16px;height:16px;margin-top:2px}
 .wsprog{display:flex;justify-content:space-between;gap:8px}.wsprog span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* worksheet pictures: own layer under the writing */
-.wsimgs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.wsimg{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none}
-.wsimg img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
-.wsimgs.on .wsimg{pointer-events:auto;cursor:move;outline:1px dashed color-mix(in srgb,var(--th) 60%,transparent)}
-.wsimg.sel{outline:2px solid var(--th)!important}
-.wsh{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;border:2.5px solid var(--th);box-shadow:0 1px 4px #0004;touch-action:none;z-index:2}
-.wsh::after{content:'';position:absolute;inset:-10px}
-.wsh.tl{left:0;top:0;cursor:nwse-resize}.wsh.tr{left:100%;top:0;cursor:nesw-resize}.wsh.bl{left:0;top:100%;cursor:nesw-resize}.wsh.br{left:100%;top:100%;cursor:nwse-resize}
-.wsimgbar{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:8px}
-.wsimgbar button{flex:1;min-width:0;min-height:52px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);font-size:.78rem;font-weight:600}
-.wsimgbar button:disabled{opacity:.35}
-.wsimgbar button.del{color:var(--red)}
-.wscrop{display:flex;justify-content:center;padding:16px;background:#1d2028;border-radius:12px;overflow:hidden}
-.wscropbox{position:relative;display:inline-block;touch-action:none;user-select:none;-webkit-user-select:none}
-.wscropbox img{display:block;max-width:100%;max-height:55vh;pointer-events:none;-webkit-user-drag:none}
-.wscropf{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px #000a;cursor:move;touch-action:none}
-.wscropf .wsh{border-color:#fff;background:var(--th)}
 
-/* worksheet: write in another app */
-.wsalt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:8px}
-.wsalt>span{flex:1;min-width:160px;font-size:.88rem;color:var(--mut)}
 .wsup{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;margin-bottom:12px}.wsup>.ico{flex:none;color:var(--th)}
 .wsup b{display:block;word-break:break-word;line-height:1.25}.wsup small{color:var(--mut);font-size:.8rem}

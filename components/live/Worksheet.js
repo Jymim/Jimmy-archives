@@ -87,7 +87,7 @@ export default function WorksheetCard({ lec, items }) {
   const modeLabel = m => m === 'group' ? t('Groups only', 'รายกลุ่ม') : m === 'person' ? t('Individuals only', 'รายคน') : t('Group or individual', 'ได้ทั้งกลุ่มและรายคน')
 
   return (<>
-    <div className="sec"><b>{t('Worksheet', 'ใบงาน')}</b><span>{t('Students write on a copy; the original is not changed', 'น้องเขียนบนสำเนา ไฟล์ต้นฉบับไม่ถูกแก้')}</span></div>
+    <div className="sec"><b>{t('Worksheet', 'ใบงาน')}</b><span>{t('Students download it, write in their own app and upload it back', 'น้องดาวน์โหลดไปเขียน แล้วอัปโหลดกลับมา')}</span></div>
     <div className="card">
       {!ws?.open && pdfs === null ? <div className="empty"><span className="spin" /></div>
         : !ws?.open && !pdfs.length ? <div className="mutbox" style={{ margin: 0 }}><Icon name="sheet" /><span>{t('No worksheets in this lecture yet. Add them on the lecture page in File manager (Worksheets).', 'ยังไม่มีใบงานใน lecture นี้ เพิ่มได้ที่หน้า lecture ในคลังไฟล์ (ส่วน "ใบงาน")')}{home && <> <Link href={`/files?l=${home.id}`}>{t('Open', 'ไปที่หน้า lecture')}</Link></>}</span></div>
