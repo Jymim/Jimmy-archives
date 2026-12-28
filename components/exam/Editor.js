@@ -7,7 +7,7 @@ import { toast } from '@/lib/toast'
 import { LET } from '@/lib/exam/spec'
 import { patchQ, patchMany, addQ, smallImage, MAX_IMGS } from '@/lib/exam/db'
 
-export default function Editor({ q, round, qs, onClose }) {
+export default function Editor({ q, round, qs, off, onClose }) {
   const [d, setD] = useState({ topic: q.topic, cell: q.cell, stem: q.stem, opts: q.opts, ans: q.ans, imgs: q.imgs || [], caseStem: q.caseStem || '' })
   const up = p => setD(x => ({ ...x, ...p })), topic = round.topics.find(t => t.id === d.topic)
   const drop = i => up({ opts: d.opts.filter((_, j) => j !== i), ans: d.ans === i ? null : d.ans > i ? d.ans - 1 : d.ans })
@@ -17,13 +17,18 @@ export default function Editor({ q, round, qs, onClose }) {
     if (!x.stem || x.opts.some(o => !o)) return toast('กรอกโจทย์และตัวเลือกให้ครบ')
     x.warn = x.ans == null ? ['ไม่พบเฉลย'] : []
     if (!q.id) { await addQ({ round: round.id, ...x }); return onClose() }
-    if (q.use && (x.ans == null || !x.cell || !x.topic || x.cell !== q.cell || x.topic !== q.topic)) { x.use = false; toast('บันทึกแล้ว ข้อนี้ถูกเอาออกจากข้อที่ใช้สอบ กดใช้สอบอีกครั้งถ้าต้องการ', 4500) }
+    if (q.pool || q.from) x.topic = q.topic
+    let back = false
+    if (q.use && (x.ans == null || !x.cell || !x.topic || x.cell !== q.cell || x.topic !== q.topic)) { x.use = false; back = !!q.from; toast('บันทึกแล้ว ข้อนี้ถูกเอาออกจากข้อที่ใช้สอบ กดใช้สอบอีกครั้งถ้าต้องการ', 4500) }
+    if (back) delete x.use // given back below, once the text is saved
+    if (q.pool || q.from) delete x.topic
     if (q.caseId && caseStem !== q.caseStem) await patchMany(Object.fromEntries(qs.filter(y => y.caseId === q.caseId).map(y => [y.id, y.id === q.id ? { ...x, caseStem } : { caseStem }])))
     else await patchQ(q.id, x)
+    if (back) await off(q)
     onClose()
   }
   return <Box title={q.id ? 'แก้ไขข้อสอบ' : 'เพิ่มข้อสอบ'} onClose={onClose}>
-    <div className="field"><label htmlFor="e-t">หัวข้อ</label><TopicSelect id="e-t" value={d.topic} raw={q.topicRaw} topics={round.topics} onChange={v => up({ topic: v })} /></div>
+    {!q.pool && !q.from && <div className="field"><label htmlFor="e-t">หัวข้อ</label><TopicSelect id="e-t" value={d.topic} raw={q.topicRaw} topics={round.topics} onChange={v => up({ topic: v })} /></div>}
     <div className="field"><label htmlFor="e-c">ช่อง spec</label><CellSelect id="e-c" value={d.cell} topic={topic} onChange={v => up({ cell: v })} /></div>
     {q.caseId && <div className="field"><label htmlFor="e-g">โจทย์ร่วม (แก้แล้วเปลี่ยนทุกข้อที่ใช้ร่วมกัน)</label><textarea id="e-g" rows={4} maxLength={7000} value={d.caseStem} onChange={e => up({ caseStem: e.target.value })} /></div>}
     <div className="field"><label htmlFor="e-s">โจทย์</label><textarea id="e-s" rows={5} maxLength={7000} value={d.stem} onChange={e => up({ stem: e.target.value })} /></div>

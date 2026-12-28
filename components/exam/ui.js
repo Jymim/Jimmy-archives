@@ -11,7 +11,12 @@ export function Act({ onClick, icon, children, className = 'btn', ...rest }) {
   const go = async e => { setBusy(true); try { await onClick(e) } catch (x) { console.warn(x); toast(x.shown ? x.message : 'ทำไม่สำเร็จ ลองใหม่อีกครั้ง', 4000) } finally { setBusy(false) } }
   return <button className={className} aria-busy={busy} {...rest} disabled={busy || rest.disabled} onClick={go}>{busy ? <Spin /> : icon && <Icon name={icon} />}{children}</button>
 }
-export const Tg = ({ on, label, onClick }) => <button className={'tg' + (on ? ' on' : '')} role="switch" aria-checked={!!on} aria-label={label} onClick={onClick} />
+// wait: spin until onClick's work is done
+export function Tg({ on, label, onClick, wait }) {
+  const [busy, setBusy] = useState(false)
+  const go = async e => { if (!wait) return onClick(e); setBusy(true); try { await onClick(e) } finally { setBusy(false) } }
+  return <button className={'tg' + (on ? ' on' : '') + (busy ? ' busy' : '')} role="switch" aria-checked={!!on} aria-busy={busy} aria-label={label} disabled={busy} onClick={go} />
+}
 export const Step = ({ v, set, min = 0, max = 20 }) => <span className="stp"><button aria-label="ลด" disabled={v <= min} onClick={() => set(v - 1)}><Icon name="minus" /></button><b>{v}</b><button aria-label="เพิ่ม" disabled={v >= max} onClick={() => set(v + 1)}><Icon name="plus" /></button></span>
 export const Box = ({ children, ...p }) => <Sheet {...p}><div className="exam">{children}</div></Sheet>
 export function saveBlob(blob, name) {

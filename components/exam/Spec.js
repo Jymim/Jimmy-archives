@@ -3,7 +3,7 @@ import { useState } from 'react'
 import Icon from '../Icon'
 import { Act, Box, Step } from './ui'
 import { SK, COLS, lvOf, cname, need, newId, matchTopic } from '@/lib/exam/spec'
-import { editRound, dropTopic, patchMany } from '@/lib/exam/db'
+import { editRound, dropTopic, patchMany, giveBack } from '@/lib/exam/db'
 import { toast } from '@/lib/toast'
 
 const SHORT = { re: 'Re', com: 'Com', ps: 'PS', app: 'App', eva: 'Eva', ana: 'Ana' }, line = c => /\.re$/.test(c) ? 'gl' : ''
@@ -25,6 +25,6 @@ export default function Spec({ round, qs, T, setSheet }) {
     {box?.k === 'imp' && <Box title="นำเข้า table of spec" onClose={close}><p className="mb12"><b>{box.topics.length} หัวข้อ รวม {box.topics.reduce((a, t) => a + need(t), 0)} ข้อ</b></p>{box.bad.map(b => <div className="wrn" key={b.name}><Icon name="warn" /><span>{b.name}: ช่องรวมเขียน {b.total} แต่บวกได้ {b.sum} จะใช้ {b.sum}</span></div>)}
       <div className="implist">{box.topics.map((t, i) => <div key={i}><span>{t.name}</span><b>{need(t)}</b></div>)}</div>{ts.length > 0 && <p className="hint">แทนที่ตารางเดิมทั้งหมด หัวข้อที่ชื่อตรงกันจะเก็บข้อสอบไว้</p>}
       <Act className="btn primary block" onClick={async () => { let made; await editRound(round.id, r => ({ topics: made = box.topics.map(t => ({ id: r.topics.find(x => x.name === t.name)?.id || newId(8), name: t.name, cells: t.cells })) }))
-        const m = {}; for (const q of qs) if (!made.some(t => t.id === q.topic)) { const old = ts.find(t => t.id === q.topic)?.name || q.topicRaw || '', to = matchTopic(old, made); if (to !== q.topic) m[q.id] = { topic: to, topicRaw: old, use: false } }
+        const m = {}; for (const q of qs) if (!made.some(t => t.id === q.topic)) { const old = ts.find(t => t.id === q.topic)?.name || q.topicRaw || '', to = matchTopic(old, made); if (q.from) await giveBack(q); else if (to !== q.topic) m[q.id] = { topic: to, topicRaw: old, use: false } }
         await patchMany(m); close(); toast('นำเข้าแล้ว') }}>ใช้ตารางนี้</Act></Box>}</>
 }

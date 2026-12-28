@@ -72,7 +72,13 @@ main.exam{position:relative;z-index:1;padding:calc(14px + env(safe-area-inset-to
 .exam .slot.n{background:#ece5d9;color:var(--mut)}
 .exam .slot.on{border-color:currentColor}
 .exam .q{border:2px solid transparent}
-.exam .q.use{border-color:#8fc5a1}
+.exam .q.old{background:#f3edfb;border-color:#cdb8ec}
+.exam .q.use{background:#ecf7ef;border-color:#8fc5a1}
+.exam .q.use .ops .ok{background:#cfe8d7}
+.exam .oldl{display:flex;gap:7px;align-items:center;color:#573a8c;background:#e6daf7;border-radius:10px;padding:6px 10px;margin-bottom:10px;font-size:.9rem}.exam .oldl .ico{width:17px;height:17px}
+.exam .ot{color:#573a8c}.exam .trow .ot{font-weight:600}.exam .endc{margin-top:18px}.exam #olds{scroll-margin-top:calc(66px + env(safe-area-inset-top))}
+.exam .obtn{background:#f3edfb;border-color:#bda3e4;color:#573a8c;white-space:normal}
+.exam .tg.busy{opacity:.65}.exam .tg.busy::before{content:"";position:absolute;inset:0;margin:auto;width:14px;height:14px;border-radius:50%;border:2px solid #573a8c;border-right-color:transparent;animation:spin .7s linear infinite;z-index:1}
 .exam .stem{font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
 .exam .q>img,.exam .field img{display:block;border-radius:10px;margin:8px 0;max-height:260px}
 .exam .mute,.exam .hint,.exam .src{color:var(--mut);font-size:.88rem}
