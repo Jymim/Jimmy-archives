@@ -145,3 +145,9 @@ main.exam{position:relative;z-index:1;padding:calc(14px + env(safe-area-inset-to
 .exam .mb span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .exam .mb small{display:block;color:var(--mut);font-size:.88rem}
 .exam .field>label.dz{display:flex;margin:0;font-size:1rem;color:var(--thd)}.exam .field>label.btn{display:flex;margin:0;font-size:1rem;color:var(--ink)}.exam .fr+.dz{margin-top:8px!important}
+.exam .float{position:fixed;z-index:20;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:max-content;max-width:min(calc(100vw - 20px),860px);padding:5px;border-radius:99px;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 20px rgba(60,40,10,.22)}
+.exam .float>b{flex:none;padding:0 6px 0 12px;font-variant-numeric:tabular-nums}.exam .float>b.g{color:var(--ok)}.exam .float>b.r{color:var(--red)}
+.exam .float>div{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;border-radius:99px;min-width:0}.exam .float>div::-webkit-scrollbar{display:none}
+.exam .float button{flex:none;min-height:44px;padding:0 13px;border-radius:99px;font-size:.92rem;white-space:nowrap}
+.exam .float .g{background:var(--gs);color:var(--ok)}.exam .float .r{background:var(--rs);color:var(--red)}.exam .float .o{background:#ffe3bd;color:var(--amb)}.exam .float>b{background:none!important}
+.exam section[id^="s-"]{scroll-margin-top:calc(66px + env(safe-area-inset-top))}

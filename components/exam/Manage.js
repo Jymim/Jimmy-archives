@@ -6,7 +6,7 @@ import { Brand, Act, Tg, Box, Step, saveBlob } from './ui'
 import { toast } from '@/lib/toast'
 import { adminSignOut } from '@/lib/me'
 import * as D from '@/lib/exam/db'
-import { COLS, LET, cname, skOf, lvName, need, tally, unread, findRepeats } from '@/lib/exam/spec'
+import { COLS, LET, cname, short, skOf, lvName, need, tally, unread, findRepeats } from '@/lib/exam/spec'
 import Editor from './Editor'
 import Spec from './Spec'
 import Export from './Export'
@@ -145,15 +145,26 @@ function Topic({ tid, ...p }) {
   const { round, qs, T, setSheet, go } = p, [slot, setSlot] = useState(null), [wide, setWide] = useState({})
   const t = round.topics.find(x => x.id === tid), l = qs.filter(q => t ? q.topic === t.id : !q.topic), un = l.filter(q => !q.cell).length
   const shown = l.filter(q => !slot || (slot === '?' ? !q.cell : q.cell === slot)), pick = c => setSlot(slot === c ? null : c)
+  const box = useRef(null)
+  const jump = c => { setSlot(null); requestAnimationFrame(() => { const e = document.getElementById('s-' + c); if (e) e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); else toast(`ยังไม่มีข้อสอบในช่อง ${cname(c)}`) }) }
   const order = t ? [...COLS.filter(c => t.cells[c]), ...COLS.filter(c => !t.cells[c]), null] : []
   return <><div className="pghead"><button className="tbtn" aria-label="กลับ" onClick={() => go('bank')}><Icon name="back" /></button><h1>{t ? t.name : 'ยังไม่จับคู่หัวข้อ'}</h1>{t && <span className={'pill ' + (T.full(t) ? 'g' : 'r')}>{T.filled(t)}/{need(t)}</span>}</div>
-    {t && <div className="slots">{COLS.filter(c => t.cells[c]).map(c => { const u = T.used(t.id, c), n = t.cells[c]; return <button key={c} className={`slot ${u > n ? 'o' : u === n ? 'g' : 'r'}${slot === c ? ' on' : ''}`} aria-pressed={slot === c} onClick={() => pick(c)}><small>{skOf(c)}</small><b>{lvName(c)}</b><span>{u}/{n}</span></button> })}{un > 0 && <button className={'slot n' + (slot === '?' ? ' on' : '')} aria-pressed={slot === '?'} onClick={() => pick('?')}><small>ยังไม่ระบุ</small><b>ช่อง spec</b><span>{un}</span></button>}</div>}
+    {t && <Floating t={t} T={T} box={box} onPick={jump} />}
+    {t && <div className="slots" ref={box}>{COLS.filter(c => t.cells[c]).map(c => { const u = T.used(t.id, c), n = t.cells[c]; return <button key={c} className={`slot ${u > n ? 'o' : u === n ? 'g' : 'r'}${slot === c ? ' on' : ''}`} aria-pressed={slot === c} onClick={() => pick(c)}><small>{skOf(c)}</small><b>{lvName(c)}</b><span>{u}/{n}</span></button> })}{un > 0 && <button className={'slot n' + (slot === '?' ? ' on' : '')} aria-pressed={slot === '?'} onClick={() => pick('?')}><small>ยังไม่ระบุ</small><b>ช่อง spec</b><span>{un}</span></button>}</div>}
     {!t && shown.map(q => <Card key={q.id} q={q} {...p} />)}
     {order.map(c => { const g = shown.filter(q => (q.cell || null) === c).sort((a, b) => b.use - a.use); if (!g.length) return null; const n = t.cells[c] || 0, u = c ? T.used(t.id, c) : 0
-      return <section key={c || '?'}><div className="gh"><h2>{c ? cname(c) : 'ยังไม่ระบุช่อง spec'}</h2>{c && <span className={'pill ' + (u > n ? 'o' : u >= n ? 'g' : 'r')}>เลือก {u}/{n}</span>}<small>ส่งมา {g.length} ข้อ</small></div>
+      return <section key={c || '?'} id={'s-' + (c || 'none')}><div className="gh"><h2>{c ? cname(c) : 'ยังไม่ระบุช่อง spec'}</h2>{c && <span className={'pill ' + (u > n ? 'o' : u >= n ? 'g' : 'r')}>เลือก {u}/{n}</span>}<small>ส่งมา {g.length} ข้อ</small></div>
         {g.map(q => c && u >= n && !q.use && !wide[q.id] ? <Mini key={q.id} q={q} rep={p.rep} open={() => setWide({ ...wide, [q.id]: 1 })} toggle={p.toggle} /> : <Card key={q.id} q={q} {...p} />)}</section> })}
     {!shown.length && <div className="empty">ยังไม่มีข้อสอบ{slot ? 'ในช่องนี้' : 'ในหัวข้อนี้'}</div>}
     {t && <button className="btn block mt12" onClick={() => setSheet({ k: 'edit', q: { topic: t.id, cell: slot && slot !== '?' ? slot : null, stem: '', opts: ['', '', '', ''], ans: null, imgs: [] } })}><Icon name="plus" />เพิ่มข้อสอบเอง</button>}</>
+}
+// The spec boxes as a capsule at the top edge, shown once the boxes themselves have scrolled away. Slots still short come first.
+function Floating({ t, T, box, onPick }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => { const o = new IntersectionObserver(([e]) => setOn(!e.isIntersecting && e.boundingClientRect.top < 0)); if (box.current) o.observe(box.current); return () => o.disconnect() }, [box])
+  if (!on) return null
+  const l = COLS.filter(c => t.cells[c]).map(c => ({ c, n: t.cells[c], u: T.used(t.id, c) })).sort((a, b) => (a.u >= a.n) - (b.u >= b.n))
+  return <div className="float" role="group" aria-label="ช่อง spec ของหัวข้อนี้"><b className={T.full(t) ? 'g' : 'r'}>{T.filled(t)}/{need(t)}</b><div>{l.map(x => <button key={x.c} className={x.u > x.n ? 'o' : x.u === x.n ? 'g' : 'r'} aria-label={`${cname(x.c)} ${x.u} จาก ${x.n}`} onClick={() => onPick(x.c)}>{short(x.c)} <b>{x.u}/{x.n}</b></button>)}</div></div>
 }
 const repText = r => r.past ? `คล้ายข้อที่เคยออกในรอบ ${r.past}` : 'คล้ายกับอีกข้อในรอบนี้'
 const Mini = ({ q, rep, open, toggle }) => <article className="card mini"><button className="mb" onClick={open}><span>{q.stem}</span><small>{q.ans == null ? 'ไม่พบเฉลย' : `เฉลย ${LET[q.ans]}. ${q.opts[q.ans]}`}</small>{rep[q.id] && <small className="amb">{repText(rep[q.id])}</small>}</button><Tg label="ใช้สอบ" onClick={() => toggle(q)} /></article>
