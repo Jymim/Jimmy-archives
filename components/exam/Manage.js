@@ -45,7 +45,8 @@ export default function Manage({ me }) {
   const run = p => Promise.resolve(p).catch(e => { console.warn(e); toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 4000) })
 
   // ---------- choosing questions ----------
-  const setUse = (q, swap) => run(D.patchMany({ [q.id]: { use: true }, ...(swap ? { [swap.id]: { use: false } } : {}) })).then(() => setSheet(null))
+  const [hit, setHit] = useState(null) // the slot filled last
+  const setUse = (q, swap) => run(D.patchMany({ [q.id]: { use: true }, ...(swap ? { [swap.id]: { use: false } } : {}) })).then(() => { setSheet(null); setHit({ c: q.cell }) })
   const toggle = (q, sure) => {
     if (q.use) return run(D.patchQ(q.id, { use: false }))
     if (!q.topic) return toast('เลือกหัวข้อก่อน')
@@ -58,11 +59,11 @@ export default function Manage({ me }) {
     if (!n) toast('หัวข้อนี้ไม่ได้ต้องการช่องนี้ จะนับเป็นข้อเกิน spec', 4000)
     return setUse(q)
   }
-  const place = (q, d) => run(D.patchQ(q.id, q.use ? { ...d, use: false } : d).then(() => { if (q.use) toast('ย้ายช่องแล้ว กดใช้สอบอีกครั้งถ้าต้องการ', 4000) }))
+  const place = (q, d) => run(D.patchQ(q.id, q.use ? { ...d, use: false } : d).then(() => { if (q.use) toast('ย้ายช่องแล้ว กดใช้สอบอีกครั้งถ้าต้องการ', 4000); if (d.cell) setHit({ c: d.cell }) }))
 
   if (err) return <main className="exam wrap"><Brand /><div className="err">{err}</div></main>
   if (!rounds) return <Load />
-  const ctx = { round, rounds, qs, T, rep, toggle, place, setSheet, go, run }
+  const ctx = { round, rounds, qs, T, rep, hit, toggle, place, setSheet, go, run }
   const tid = hash.startsWith('t-') ? hash.slice(2) : null, tab = tid ? 'bank' : hash
   return <main className="exam wrap">
     <header className="ebar"><Brand /><span className="sp" />
@@ -145,12 +146,13 @@ function Topic({ tid, ...p }) {
   const { round, qs, T, setSheet, go } = p, [slot, setSlot] = useState(null), [wide, setWide] = useState({})
   const t = round.topics.find(x => x.id === tid), l = qs.filter(q => t ? q.topic === t.id : !q.topic), un = l.filter(q => !q.cell).length
   const shown = l.filter(q => !slot || (slot === '?' ? !q.cell : q.cell === slot)), pick = c => setSlot(slot === c ? null : c)
-  const box = useRef(null)
+  const box = useRef(null), seen = useRef(p.hit)
+  useEffect(() => { if (!p.hit || seen.current === p.hit) return; seen.current = p.hit; const f = requestAnimationFrame(() => blink(p.hit.c)); return () => cancelAnimationFrame(f) }, [p.hit])
   const jump = c => { setSlot(null); requestAnimationFrame(() => { const e = document.getElementById('s-' + c); if (e) e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); else toast(`ยังไม่มีข้อสอบในช่อง ${cname(c)}`) }) }
   const order = t ? [...COLS.filter(c => t.cells[c]), ...COLS.filter(c => !t.cells[c]), null] : []
   return <><div className="pghead"><button className="tbtn" aria-label="กลับ" onClick={() => go('bank')}><Icon name="back" /></button><h1>{t ? t.name : 'ยังไม่จับคู่หัวข้อ'}</h1>{t && <span className={'pill ' + (T.full(t) ? 'g' : 'r')}>{T.filled(t)}/{need(t)}</span>}</div>
     {t && <Floating t={t} T={T} box={box} onPick={jump} />}
-    {t && <div className="slots" ref={box}>{COLS.filter(c => t.cells[c]).map(c => { const u = T.used(t.id, c), n = t.cells[c]; return <button key={c} className={`slot ${u > n ? 'o' : u === n ? 'g' : 'r'}${slot === c ? ' on' : ''}`} aria-pressed={slot === c} onClick={() => pick(c)}><small>{skOf(c)}</small><b>{lvName(c)}</b><span>{u}/{n}</span></button> })}{un > 0 && <button className={'slot n' + (slot === '?' ? ' on' : '')} aria-pressed={slot === '?'} onClick={() => pick('?')}><small>ยังไม่ระบุ</small><b>ช่อง spec</b><span>{un}</span></button>}</div>}
+    {t && <div className="slots" ref={box}>{COLS.filter(c => t.cells[c]).map(c => { const u = T.used(t.id, c), n = t.cells[c]; return <button key={c} data-slot={c} className={`slot ${u > n ? 'o' : u === n ? 'g' : 'r'}${slot === c ? ' on' : ''}`} aria-pressed={slot === c} onClick={() => pick(c)}><small>{skOf(c)}</small><b>{lvName(c)}</b><span>{u}/{n}</span></button> })}{un > 0 && <button className={'slot n' + (slot === '?' ? ' on' : '')} aria-pressed={slot === '?'} onClick={() => pick('?')}><small>ยังไม่ระบุ</small><b>ช่อง spec</b><span>{un}</span></button>}</div>}
     {!t && shown.map(q => <Card key={q.id} q={q} {...p} />)}
     {order.map(c => { const g = shown.filter(q => (q.cell || null) === c).sort((a, b) => b.use - a.use); if (!g.length) return null; const n = t.cells[c] || 0, u = c ? T.used(t.id, c) : 0
       return <section key={c || '?'} id={'s-' + (c || 'none')}><div className="gh"><h2>{c ? cname(c) : 'ยังไม่ระบุช่อง spec'}</h2>{c && <span className={'pill ' + (u > n ? 'o' : u >= n ? 'g' : 'r')}>เลือก {u}/{n}</span>}<small>ส่งมา {g.length} ข้อ</small></div>
@@ -164,7 +166,21 @@ function Floating({ t, T, box, onPick }) {
   useEffect(() => { const o = new IntersectionObserver(([e]) => setOn(!e.isIntersecting && e.boundingClientRect.top < 0)); if (box.current) o.observe(box.current); return () => o.disconnect() }, [box])
   if (!on) return null
   const l = COLS.filter(c => t.cells[c]).map(c => ({ c, n: t.cells[c], u: T.used(t.id, c) })).sort((a, b) => (a.u >= a.n) - (b.u >= b.n))
-  return <div className="float" role="group" aria-label="ช่อง spec ของหัวข้อนี้"><b className={T.full(t) ? 'g' : 'r'}>{T.filled(t)}/{need(t)}</b><div>{l.map(x => <button key={x.c} className={x.u > x.n ? 'o' : x.u === x.n ? 'g' : 'r'} aria-label={`${cname(x.c)} ${x.u} จาก ${x.n}`} onClick={() => onPick(x.c)}>{short(x.c)} <b>{x.u}/{x.n}</b></button>)}</div></div>
+  return <div className="float" role="group" aria-label="ช่อง spec ของหัวข้อนี้"><b className={T.full(t) ? 'g' : 'r'}>{T.filled(t)}/{need(t)}</b><div>{l.map(x => <button key={x.c} data-slot={x.c} className={x.u > x.n ? 'o' : x.u === x.n ? 'g' : 'r'} aria-label={`${cname(x.c)} ${x.u} จาก ${x.n}`} onClick={() => onPick(x.c)}>{short(x.c)} <b>{x.u}/{x.n}</b></button>)}</div></div>
+}
+// Blink the slot that was just filled, in the capsule and in the boxes. The capsule slides to it, then back to the slots still short.
+let blinkBack
+function blink(c) {
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, bar = document.querySelector('.float>div')
+  clearTimeout(blinkBack)
+  document.querySelectorAll(`[data-slot="${c}"]`).forEach(e => {
+    if (bar?.contains(e)) {
+      bar.scrollTo({ left: bar.scrollLeft + e.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - e.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' })
+      blinkBack = setTimeout(() => bar.scrollTo({ left: 0, behavior: calm ? 'auto' : 'smooth' }), 2400)
+      bar.addEventListener('pointerdown', () => clearTimeout(blinkBack), { once: true })
+    }
+    e.animate([{}, { backgroundColor: '#23693f', color: '#fff' }, {}], calm ? { duration: 1500 } : { duration: 360, iterations: 3, delay: 250 })
+  })
 }
 const repText = r => r.past ? `คล้ายข้อที่เคยออกในรอบ ${r.past}` : 'คล้ายกับอีกข้อในรอบนี้'
 const Mini = ({ q, rep, open, toggle }) => <article className="card mini"><button className="mb" onClick={open}><span>{q.stem}</span><small>{q.ans == null ? 'ไม่พบเฉลย' : `เฉลย ${LET[q.ans]}. ${q.opts[q.ans]}`}</small>{rep[q.id] && <small className="amb">{repText(rep[q.id])}</small>}</button><Tg label="ใช้สอบ" onClick={() => toggle(q)} /></article>
