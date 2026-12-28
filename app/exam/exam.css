@@ -19,7 +19,6 @@ main.exam{position:relative;z-index:1;padding:calc(14px + env(safe-area-inset-to
 .exam select{text-overflow:ellipsis}
 .exam select.miss{border-color:var(--amb);background:var(--as)}
 .exam .vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.exam .sug button{display:block;width:100%;text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);min-height:44px}
 .exam .fr{display:flex;align-items:center;gap:10px;padding:8px 0}
 .exam .fn{flex:1;overflow-wrap:anywhere;font-weight:600}
 .exam .fn small,.exam .opt small,.exam .grow small,.exam .linkc small{display:block;font-weight:400;color:var(--mut);font-size:.86rem}
