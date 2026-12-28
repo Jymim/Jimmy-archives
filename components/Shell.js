@@ -10,7 +10,19 @@ import { SEASON } from '@/lib/season'
 import { useMe } from '@/lib/me'
 import { setDriveLang } from '@/lib/drive'
 
+// Exam pages stand alone: no side menu and no way into the rest of the app for teachers and exam managers.
 export default function Shell({ children }) {
+  return usePathname().startsWith('/exam') ? <Bare>{children}</Bare> : <Full>{children}</Full>
+}
+function Bare({ children }) {
+  const s = useSettings(), [season, setSeason] = useState(null)
+  useEffect(() => {
+    apply(s); const id = s.seasonal ? currentSeason() : null; setSeason(id)
+    if (id && !s.accent && SEASON[id]) document.documentElement.style.setProperty('--th', SEASON[id].acc)
+  }, [s])
+  return <><SeasonBg id={season} />{children}</>
+}
+function Full({ children }) {
   const path = usePathname(), router = useRouter(), s = useSettings(), t = useT(), lang = useLang(), me = useMe()
   const [season, setSeason] = useState(null), [open, setOpen] = useState(false), [fold, setFold] = useState(false)
   useEffect(() => { setDriveLang(lang) }, [lang])
@@ -31,6 +43,7 @@ export default function Shell({ children }) {
     ['/live', t('Live lecture & quiz', 'Live lecture และ quiz'), 'cast'],
     ['/quiz', 'Quiz', 'quiz'],
     ['/videos', t('Videos', 'วิดีโอ'), 'video'],
+    ['/exam', t('Exam bank', 'คลังข้อสอบ'), 'grid'],
   ] : [
     ['/', t('Home', 'หน้าหลัก'), 'home'],
     ['/lectures', 'Lecture materials', 'folder'],

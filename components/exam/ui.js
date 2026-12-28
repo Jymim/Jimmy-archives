@@ -1,0 +1,20 @@
+'use client'
+import { useState } from 'react'
+import Sheet from '../Sheet'
+import Icon from '../Icon'
+import { Spin } from '../Spin'
+import { toast } from '@/lib/toast'
+export const Brand = () => <div className="ebrand"><img src="/logo-mark.png" alt="" /><span>Jimmy Archives</span></div>
+// Button that spins and locks until its work is done. Errors show at the bottom of the screen.
+export function Act({ onClick, icon, children, className = 'btn', ...rest }) {
+  const [busy, setBusy] = useState(false)
+  const go = async e => { setBusy(true); try { await onClick(e) } catch (x) { console.warn(x); toast(x.shown ? x.message : 'ทำไม่สำเร็จ ลองใหม่อีกครั้ง', 4000) } finally { setBusy(false) } }
+  return <button className={className} aria-busy={busy} {...rest} disabled={busy || rest.disabled} onClick={go}>{busy ? <Spin /> : icon && <Icon name={icon} />}{children}</button>
+}
+export const Tg = ({ on, label, onClick }) => <button className={'tg' + (on ? ' on' : '')} role="switch" aria-checked={!!on} aria-label={label} onClick={onClick} />
+export const Step = ({ v, set, min = 0, max = 20 }) => <span className="stp"><button aria-label="ลด" disabled={v <= min} onClick={() => set(v - 1)}><Icon name="minus" /></button><b>{v}</b><button aria-label="เพิ่ม" disabled={v >= max} onClick={() => set(v + 1)}><Icon name="plus" /></button></span>
+export const Box = ({ children, ...p }) => <Sheet {...p}><div className="exam">{children}</div></Sheet>
+export function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+export const safeName = s => s.replace(/[^\wก-๙ .()-]+/g, ' ').replace(/\s+/g, ' ').trim()

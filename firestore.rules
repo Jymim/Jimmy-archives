@@ -25,6 +25,42 @@ service cloud.firestore {
     match /videos/{id} { allow read: if resource.data.vis == 'public' || isAdmin(); allow write: if isAdmin(); }
     match /quizzes/{id} { allow read, write: if isAdmin(); }
 
+    // ---------- exam bank ----------
+    // managers = the owner, plus the Google accounts listed in config/examAdmins (only the owner can change the list)
+    function isExam() { return isAdmin() || (google() && request.auth.token.email_verified == true
+      && request.auth.token.email.lower() in get(/databases/$(db)/documents/config/examAdmins).data.emails); }
+    function link(k) { return get(/databases/$(db)/documents/examlinks/$(k)).data; }
+    function mayAdd(d) { return request.auth != null && d.key is string && d.key.size() > 9 && link(d.key).open == true; }
+    match /config/examAdmins { allow read: if isExam(); allow write: if isAdmin(); }
+    match /examrounds/{id} { allow read, write: if isExam(); }
+    match /examused/{id} { allow read, write: if isExam(); }
+    // teachers open a link only with its secret key; the list of links cannot be read
+    match /examlinks/{key} { allow get: if true; allow list, write: if isExam(); }
+    match /examqs/{id} {
+      allow read, update, delete: if isExam();
+      allow create: if isExam() || (mayAdd(request.resource.data) && request.resource.data.round == link(request.resource.data.key).round
+        && request.resource.data.use == false
+        && request.resource.data.keys().hasOnly(['round', 'key', 'topic', 'topicRaw', 'cell', 'stem', 'opts', 'ans', 'how', 'warn', 'imgs', 'caseId', 'caseStem', 'caseImgs', 'use', 'file', 'fileId', 'at', 'n'])
+        && request.resource.data.stem is string && request.resource.data.stem.size() <= 7000
+        && request.resource.data.opts is list && request.resource.data.opts.size() <= 8
+        && request.resource.data.imgs is list && request.resource.data.imgs.size() <= 4
+        && request.resource.data.caseImgs is list && request.resource.data.caseImgs.size() <= 4
+        && request.resource.data.warn is list && request.resource.data.warn.size() <= 10
+        && (request.resource.data.ans == null || (request.resource.data.ans is int && request.resource.data.ans >= 0 && request.resource.data.ans < 8)));
+    }
+    match /examfiles/{id} {
+      allow read, update, delete: if isExam();
+      allow create: if mayAdd(request.resource.data) && request.resource.data.round == link(request.resource.data.key).round
+        && request.resource.data.keys().hasOnly(['round', 'key', 'name', 'topicRaw', 'n', 'size', 'parts', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 150
+        && request.resource.data.parts is int && request.resource.data.parts <= 20;
+      match /parts/{n} {
+        allow read, update, delete: if isExam();
+        allow create: if mayAdd(request.resource.data) && request.resource.data.keys().hasOnly(['key', 'd'])
+          && request.resource.data.d is bytes && request.resource.data.d.size() <= 700000 && n.matches('[0-9]|1[0-9]');
+      }
+    }
+
     match /games/{g} {
       allow read: if true;
       allow write: if isAdmin();

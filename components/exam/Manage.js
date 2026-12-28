@@ -1,0 +1,175 @@
+'use client'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Icon from '../Icon'
+import QR from '../QR'
+import { Brand, Act, Tg, Box, Step, saveBlob } from './ui'
+import { toast } from '@/lib/toast'
+import { adminSignOut } from '@/lib/me'
+import * as D from '@/lib/exam/db'
+import { COLS, LET, cname, skOf, lvName, need, tally, unread, findRepeats } from '@/lib/exam/spec'
+import Editor from './Editor'
+import Spec from './Spec'
+import Export from './Export'
+
+const TABS = [['bank', 'ข้อสอบ', 'quiz'], ['spec', 'Table of spec', 'grid'], ['out', 'สรุป', 'download']]
+// the open tab / topic lives in the address (#spec, #t-ID) so the phone's back button works
+function useHash() {
+  const [h, set] = useState('')
+  useEffect(() => { const f = () => set(decodeURIComponent(location.hash.slice(1))); f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  return [h || 'bank', useCallback(v => { location.hash = v; scrollTo(0, 0) }, [])]
+}
+const Load = () => <div className="pageload"><span className="spin" /></div>
+
+export default function Manage({ me }) {
+  const [rounds, setRounds] = useState(null), [rid, setRid] = useState(null), [data, setData] = useState({ rid: null, qs: [] }), [files, setFiles] = useState([]), [past, setPast] = useState(null), [err, setErr] = useState(''), [sheet, setSheet] = useState(null)
+  const [hash, go] = useHash()
+  const bad = e => { console.warn(e); setErr('อ่านข้อมูลไม่ได้ ถ้าเพิ่งอัปเดตแอป ให้เจ้าของแอป Publish ไฟล์ firestore.rules ใหม่ใน Firebase') }
+  useEffect(() => D.watchRounds(r => { setErr(''); setRounds(r) }, bad), [])
+  useEffect(() => D.watchUsed(setPast), [])
+  useEffect(() => { try { setRid(localStorage.getItem('ja_exam_round')) } catch {} }, [])
+  const round = rounds?.find(r => r.id === rid) || rounds?.[0], id = round?.id
+  useEffect(() => { if (!id) return; const a = D.watchQs(id, qs => setData({ rid: id, qs }), bad), b = D.watchFiles(id, setFiles, bad); return () => { a(); b() } }, [id])
+  const ready = data.rid === id, qs = ready ? data.qs : []
+  const T = useMemo(() => tally(qs), [qs])
+  const older = useMemo(() => (past || []).filter(p => p.id !== id).map(p => ({ name: rounds?.find(r => r.id === p.id)?.name || p.name, items: p.items })), [past, id, rounds])
+  const rep = useMemo(() => findRepeats(qs, older), [qs, older])
+  // keep the wording of this round's chosen questions for the repeat check in later rounds
+  useEffect(() => {
+    if (!round || !ready || !past) return
+    const items = D.usedItems(qs), old = past.find(p => p.id === id)
+    if (old ? same(old.items, items) : !items.length) return
+    const t = setTimeout(() => D.saveUsed(round, items).catch(console.warn), 1500); return () => clearTimeout(t)
+  }, [qs, past, id, ready]) // eslint-disable-line
+  const pick = v => { setRid(v); try { localStorage.setItem('ja_exam_round', v) } catch {}; setSheet(null); go('bank') }
+  const close = useCallback(() => setSheet(null), [])
+  const run = p => Promise.resolve(p).catch(e => { console.warn(e); toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 4000) })
+
+  // ---------- choosing questions ----------
+  const setUse = (q, swap) => run(D.patchMany({ [q.id]: { use: true }, ...(swap ? { [swap.id]: { use: false } } : {}) })).then(() => setSheet(null))
+  const toggle = (q, sure) => {
+    if (q.use) return run(D.patchQ(q.id, { use: false }))
+    if (!q.topic) return toast('เลือกหัวข้อก่อน')
+    if (q.ans == null) return toast('ยังไม่มีเฉลย กดแก้ไขเพื่อเลือกคำตอบ')
+    if (!q.cell) return toast('เลือกช่อง spec ก่อน')
+    const r = rep[q.id], twin = r?.same && qs.find(x => x.id === r.same && x.use)
+    if (!sure && (r?.past || twin)) return setSheet({ k: 'rep', q, past: r.past, twin })
+    const n = round.topics.find(t => t.id === q.topic)?.cells[q.cell] || 0
+    if (n && T.used(q.topic, q.cell) >= n) return setSheet({ k: 'swap', q })
+    if (!n) toast('หัวข้อนี้ไม่ได้ต้องการช่องนี้ จะนับเป็นข้อเกิน spec', 4000)
+    return setUse(q)
+  }
+  const place = (q, d) => run(D.patchQ(q.id, q.use ? { ...d, use: false } : d).then(() => { if (q.use) toast('ย้ายช่องแล้ว กดใช้สอบอีกครั้งถ้าต้องการ', 4000) }))
+
+  if (err) return <main className="exam wrap"><Brand /><div className="err">{err}</div></main>
+  if (!rounds) return <Load />
+  const ctx = { round, rounds, qs, T, rep, toggle, place, setSheet, go, run }
+  const tid = hash.startsWith('t-') ? hash.slice(2) : null, tab = tid ? 'bank' : hash
+  return <main className="exam wrap">
+    <header className="ebar"><Brand /><span className="sp" />
+      {me.admin && <a className="tbtn" href="/" aria-label="กลับไป Archives" title="กลับไป Archives"><Icon name="home" /></a>}
+      <button className="tbtn" aria-label="ผู้ดูแลข้อสอบ" onClick={() => setSheet({ k: 'people' })}><Icon name="users" /></button>
+      <button className="tbtn" aria-label="ออกจากระบบ" onClick={() => setSheet({ k: 'out' })}><Icon name="signout" /></button></header>
+    {!round ? <div className="card done"><h1>สร้างรอบสอบแรก</h1><p>แต่ละรอบมี table of spec ลิงก์ส่งข้อสอบ และชุดข้อสอบของตัวเอง</p><NewRound rounds={rounds} onDone={pick} /></div> : <>
+      <button className="round" onClick={() => setSheet({ k: 'rounds' })}><span className="grow"><small>รอบสอบ</small><b>{round.name}</b></span><Icon name="chevron" /></button>
+      <div className="seg">{TABS.map(([k, l, i]) => <button key={k} className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => go(k)}><Icon name={i} />{l}</button>)}</div>
+      {!ready ? <Load /> : tab === 'spec' ? <Spec {...ctx} /> : tab === 'out' ? <Export {...ctx} /> : tid ? <Topic key={tid} tid={tid} {...ctx} /> : <Bank files={files} {...ctx} />}
+    </>}
+    {sheet?.k === 'edit' && <Editor key={sheet.q.id || 'new'} q={sheet.q} round={round} qs={qs} onClose={close} />}
+    {sheet?.k === 'swap' && <Box title="ช่องนี้ครบแล้ว" onClose={close}><p className="hint">{cname(sheet.q.cell)}</p><div className="case"><small>ข้อที่จะเลือกเพิ่ม</small>{sheet.q.stem}</div><p><b>ใช้แทนข้อไหน</b></p>
+      {qs.filter(x => x.use && x.topic === sheet.q.topic && x.cell === sheet.q.cell).map(x => <Act key={x.id} className="opt" onClick={() => setUse(sheet.q, x)}><span className="oi"><Icon name="sync" /></span><span>{x.stem}</span></Act>)}
+      <Act className="btn block" onClick={() => setUse(sheet.q)}>ใช้ทั้งหมด (เกิน spec)</Act></Box>}
+    {sheet?.k === 'rep' && <Box title={sheet.past ? 'ข้อนี้เคยออกแล้ว' : 'ซ้ำกับข้อที่เลือกไว้'} onClose={close}><p className="hint">{sheet.past ? `คล้ายกับข้อที่ใช้ในรอบ ${sheet.past}` : 'มีข้อที่คล้ายกันถูกเลือกใช้สอบในรอบนี้แล้ว'}</p><div className="case">{sheet.q.stem}</div>
+      {sheet.twin && <div className="case"><small>ข้อที่เลือกไว้</small>{sheet.twin.stem}</div>}
+      <div className="row2"><button className="btn" onClick={close}>ไม่ใช้ข้อนี้</button><button className="btn" onClick={() => { const q = sheet.q; setSheet(null); toggle(q, true) }}>ยืนยันใช้ซ้ำ</button></div></Box>}
+    {sheet?.k === 'del' && <Box title={sheet.title} onClose={close}><p className="mb12">{sheet.text}</p><div className="row2"><button className="btn" onClick={close}>ยกเลิก</button><Act className="btn dangerf" onClick={async () => { await sheet.go(); close() }}>ลบ</Act></div></Box>}
+    {sheet?.k === 'out' && <Box title="ออกจากระบบ?" onClose={close}>{me.admin && <p className="mb12">เป็นบัญชีเจ้าของแอป จะออกจาก Jimmy Archives ในเครื่องนี้ด้วย</p>}<div className="row2"><button className="btn" onClick={close}>ยกเลิก</button><Act className="btn" onClick={adminSignOut}>ออกจากระบบ</Act></div></Box>}
+    {sheet?.k === 'rounds' && <Box title="รอบสอบ" onClose={close}>{rounds.map(r => <button key={r.id} className={'opt' + (r.id === id ? ' on' : '')} onClick={() => pick(r.id)}><span className="oi"><Icon name={r.id === id ? 'check' : 'book'} /></span><span><b>{r.name}</b><small>{r.topics.reduce((a, t) => a + need(t), 0)} ข้อตาม spec · {r.open ? 'เปิดรับข้อสอบ' : 'ปิดรับแล้ว'}</small></span></button>)}<div className="sech">สร้างรอบใหม่</div><NewRound rounds={rounds} cur={round} onDone={pick} /></Box>}
+    {sheet?.k === 'link' && <LinkBox round={round} onClose={close} />}
+    {sheet?.k === 'files' && <Files files={files} onClose={close} setSheet={setSheet} />}
+    {sheet?.k === 'left' && <Left {...ctx} onClose={close} />}
+    {sheet?.k === 'people' && <People me={me} onClose={close} />}
+  </main>
+}
+const same = (a, b) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.t === b[i].t)
+
+function NewRound({ rounds, cur, onDone }) {
+  const [name, setName] = useState(''), [copy, setCopy] = useState(true)
+  return <><div className="field"><label htmlFor="rn">ชื่อรอบ</label><input id="rn" maxLength={80} value={name} placeholder="เช่น ปี 5 กลุ่ม 1" onChange={e => setName(e.target.value)} /></div>
+    {cur && <div className="srow flat"><span className="grow">ใช้ table of spec เดียวกับรอบนี้<small>{cur.name}</small></span><Tg on={copy} label="ใช้ spec เดียวกัน" onClick={() => setCopy(!copy)} /></div>}
+    <Act className="btn primary block" disabled={!name.trim() || rounds.some(r => r.name === name.trim())} onClick={async () => onDone(await D.createRound(name.trim(), cur && copy ? cur : null))}>สร้างรอบ</Act></>
+}
+function LinkBox({ round, onClose }) {
+  const url = `${location.origin}/exam/${round.key}`, [ask, setAsk] = useState(false)
+  return <Box title="ลิงก์ส่งข้อสอบ" onClose={onClose}><div className="qrw"><QR text={url} size={220} /></div><p className="lk">{url}</p>
+    <div className="row2"><Act className="btn primary" icon="copy" onClick={async () => { await navigator.clipboard.writeText(url); toast('คัดลอกแล้ว') }}>คัดลอกลิงก์</Act>{!ask && <button className="btn" onClick={() => setAsk(true)}>สร้างลิงก์ใหม่</button>}</div>
+    {ask && <div className="warn mt12">ลิงก์และ QR เดิมจะใช้ไม่ได้ทันที<Act className="btn block mt12" onClick={async () => { await D.newKey(round.id); setAsk(false); toast('สร้างลิงก์ใหม่แล้ว') }}>ยืนยันสร้างลิงก์ใหม่</Act></div>}</Box>
+}
+function Files({ files, onClose, setSheet }) {
+  return <Box title="ไฟล์ที่ส่งมา" onClose={onClose}>{files.map(f => <div className="fr" key={f.id}><span className="fi doc"><Icon name="file" /></span><span className="fn"><b>{f.name}</b><small>{f.topicRaw} · {f.n ? `อ่านได้ ${f.n} ข้อ` : <em className="red">อ่านข้อสอบไม่ได้ เปิดไฟล์แล้วเพิ่มเอง</em>} · {new Date(f.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</small></span>
+    <Act className="icb" icon="download" aria-label="ดาวน์โหลดไฟล์เดิม" onClick={async () => saveBlob(await D.getFile(f), f.name)} />
+    <button className="icb" aria-label="ลบไฟล์" onClick={() => setSheet({ k: 'del', title: 'ลบไฟล์นี้?', text: `${f.name} ข้อสอบที่อ่านจากไฟล์นี้แล้วยังอยู่`, go: () => D.deleteFile(f) })}><Icon name="trash" /></button></div>)}{!files.length && <div className="empty">ยังไม่มีไฟล์</div>}</Box>
+}
+function Left({ round, rounds, onClose }) {
+  const [list, setList] = useState({})
+  const others = rounds.filter(r => r.id !== round.id)
+  useEffect(() => { others.forEach(r => D.leftovers(r.id).then(q => setList(l => ({ ...l, [r.id]: q }))).catch(() => setList(l => ({ ...l, [r.id]: [] })))) }, []) // eslint-disable-line
+  return <Box title="ดึงข้อที่ยังไม่ได้ใช้" onClose={onClose}><p className="hint">ข้อที่ไม่ถูกเลือกจากรอบอื่นจะย้ายมารอบ {round.name}</p>{others.map(r => { const q = list[r.id]; return <div className="fr" key={r.id}><span className="fn"><b>{r.name}</b><small>{q ? `เหลือ ${q.length} ข้อ` : 'กำลังนับ'}</small></span><Act className="btn sm" disabled={!q?.length} onClick={async () => { await D.bringIn(round, r, q); toast(`ย้ายมา ${q.length} ข้อ`); onClose() }}>ย้ายมา</Act></div> })}</Box>
+}
+function People({ me, onClose }) {
+  const [p, setP] = useState(null), [e, setE] = useState('')
+  useEffect(() => D.watchPeople(setP), [])
+  const ok = /^\S+@\S+\.\S+$/.test(e.trim())
+  return <Box title="ผู้ดูแลข้อสอบ" onClose={onClose}><p className="hint">เข้าได้เฉพาะหน้าจัดการข้อสอบ ไม่เห็นคลังไฟล์ Live quiz และหน้าอื่น</p>
+    {p?.map(x => <div className="fr" key={x}><span className="fi"><Icon name="users" /></span><span className="fn"><b>{x}</b></span>{me.admin && <Act className="icb" icon="trash" aria-label="ลบสิทธิ์" onClick={() => D.dropPerson(x)} />}</div>)}{p && !p.length && <div className="empty">ยังไม่มีผู้ดูแลอื่น</div>}
+    {me.admin ? <><div className="field mt12"><label htmlFor="pe">อีเมล Google ของผู้ดูแล</label><input id="pe" type="email" autoCapitalize="none" placeholder="name@gmail.com" value={e} onChange={x => setE(x.target.value)} /></div><Act className="btn primary block" disabled={!ok} onClick={async () => { await D.addPerson(e.trim().toLowerCase()); setE('') }}>เพิ่มผู้ดูแล</Act></> : <p className="hint mt12">เจ้าของแอปเท่านั้นที่เพิ่มหรือลบผู้ดูแลได้</p>}</Box>
+}
+
+// ---------- question bank ----------
+function Bank({ round, rounds, qs, T, rep, files, setSheet, go, run, ...rest }) {
+  const [st, setSt] = useState('all'), [find, setFind] = useState(''), [max, setMax] = useState(40)
+  const ts = round.topics, sum = ts.reduce((a, t) => a + need(t), 0), got = ts.reduce((a, t) => a + T.filled(t), 0), un = qs.filter(q => !q.topic).length, v = find.trim().toLowerCase()
+  const chk = qs.filter(unread).length, dup = qs.filter(q => rep[q.id]).length, broken = files.filter(f => !f.n).length
+  const flat = v || st === 'chk' || st === 'dup'
+  const hits = flat ? qs.filter(q => (st !== 'chk' || unread(q)) && (st !== 'dup' || rep[q.id]) && (!v || [q.caseStem, q.stem, ...q.opts].join(' ').toLowerCase().includes(v))) : []
+  return <><section className="hero"><div className="hn"><b>{got}</b><span>จาก {sum} ข้อตาม spec</span></div><div className="pbar"><i style={{ width: `${sum ? got / sum * 100 : 0}%` }} /></div><p>ครบแล้ว {ts.filter(T.full).length} จาก {ts.length} หัวข้อ</p></section>
+    <div className="card linkc"><div className="lrow"><span className="fi"><Icon name="link" /></span><div className="grow"><b>ลิงก์ส่งข้อสอบ</b><small>{round.open ? 'เปิดรับอยู่' : 'ปิดรับแล้ว'}</small></div><button className="btn sm" onClick={() => setSheet({ k: 'link' })}><Icon name="qr" />QR</button><Tg on={round.open} label="เปิดรับข้อสอบ" onClick={() => run(D.editRound(round.id, r => ({ open: !r.open })))} /></div>
+      <div className="row2"><button className="btn sm" onClick={() => setSheet({ k: 'files' })}><Icon name="file" />ไฟล์ที่ส่งมา {files.length}{broken > 0 && <em className="red">อ่านไม่ได้ {broken}</em>}</button>{rounds.length > 1 && <button className="btn sm" onClick={() => setSheet({ k: 'left' })}><Icon name="move" />ดึงข้อจากรอบอื่น</button>}</div></div>
+    {!ts.length && <div className="warn">ยังไม่มี table of spec <button className="lnk" onClick={() => go('spec')}>ไปตั้งค่า</button></div>}
+    <label className="tsearch"><Icon name="search" /><input placeholder="ค้นหาในโจทย์หรือตัวเลือก" aria-label="ค้นหา" value={find} onChange={e => setFind(e.target.value)} /></label>
+    <div className="chips">{[['all', 'ทุกหัวข้อ'], ['red', 'ยังไม่ครบ'], ['green', 'ครบแล้ว'], ['chk', `ต้องตรวจ ${chk}`], ['dup', `ข้อซ้ำ ${dup}`]].map(([k, l]) => <button key={k} className={'chip' + (st === k ? ' on' : '')} aria-pressed={st === k} onClick={() => { setSt(k); setMax(40) }}>{l}</button>)}</div>
+    {flat ? <>{hits.slice(0, max).map(q => <Card key={q.id} q={q} tp round={round} qs={qs} rep={rep} setSheet={setSheet} {...rest} />)}{hits.length > max && <button className="btn block" onClick={() => setMax(max + 40)}>แสดงเพิ่ม (เหลือ {hits.length - max})</button>}{!hits.length && <div className="empty">ไม่พบข้อสอบ</div>}</>
+      : <div className="tlist">{un > 0 && st !== 'green' && <button className="trow r" onClick={() => go('t-none')}><span className="dot"><Icon name="warn" /></span><span className="grow"><b>ยังไม่จับคู่หัวข้อ</b><small>อาจารย์พิมพ์หัวข้อที่ไม่ตรงกับ spec</small></span><span className="cnt">{un}</span><Icon name="chevron" /></button>}
+        {ts.filter(t => st === 'all' || (st === 'green') === T.full(t)).map(t => { const g = T.full(t); return <button key={t.id} className={'trow ' + (g ? 'g' : 'r')} onClick={() => go('t-' + t.id)}><span className="dot"><Icon name={g ? 'check' : 'x'} /></span><span className="grow"><b>{t.name}</b><small>ส่งมา {qs.filter(q => q.topic === t.id).length} ข้อ{T.over(t) && <em> · มีข้อเกิน spec</em>}</small></span><span className="cnt">{T.filled(t)}/{need(t)}</span><Icon name="chevron" /></button> })}</div>}</>
+}
+function Topic({ tid, ...p }) {
+  const { round, qs, T, setSheet, go } = p, [slot, setSlot] = useState(null), [wide, setWide] = useState({})
+  const t = round.topics.find(x => x.id === tid), l = qs.filter(q => t ? q.topic === t.id : !q.topic), un = l.filter(q => !q.cell).length
+  const shown = l.filter(q => !slot || (slot === '?' ? !q.cell : q.cell === slot)), pick = c => setSlot(slot === c ? null : c)
+  const order = t ? [...COLS.filter(c => t.cells[c]), ...COLS.filter(c => !t.cells[c]), null] : []
+  return <><div className="pghead"><button className="tbtn" aria-label="กลับ" onClick={() => go('bank')}><Icon name="back" /></button><h1>{t ? t.name : 'ยังไม่จับคู่หัวข้อ'}</h1>{t && <span className={'pill ' + (T.full(t) ? 'g' : 'r')}>{T.filled(t)}/{need(t)}</span>}</div>
+    {t && <div className="slots">{COLS.filter(c => t.cells[c]).map(c => { const u = T.used(t.id, c), n = t.cells[c]; return <button key={c} className={`slot ${u > n ? 'o' : u === n ? 'g' : 'r'}${slot === c ? ' on' : ''}`} aria-pressed={slot === c} onClick={() => pick(c)}><small>{skOf(c)}</small><b>{lvName(c)}</b><span>{u}/{n}</span></button> })}{un > 0 && <button className={'slot n' + (slot === '?' ? ' on' : '')} aria-pressed={slot === '?'} onClick={() => pick('?')}><small>ยังไม่ระบุ</small><b>ช่อง spec</b><span>{un}</span></button>}</div>}
+    {!t && shown.map(q => <Card key={q.id} q={q} {...p} />)}
+    {order.map(c => { const g = shown.filter(q => (q.cell || null) === c).sort((a, b) => b.use - a.use); if (!g.length) return null; const n = t.cells[c] || 0, u = c ? T.used(t.id, c) : 0
+      return <section key={c || '?'}><div className="gh"><h2>{c ? cname(c) : 'ยังไม่ระบุช่อง spec'}</h2>{c && <span className={'pill ' + (u > n ? 'o' : u >= n ? 'g' : 'r')}>เลือก {u}/{n}</span>}<small>ส่งมา {g.length} ข้อ</small></div>
+        {g.map(q => c && u >= n && !q.use && !wide[q.id] ? <Mini key={q.id} q={q} rep={p.rep} open={() => setWide({ ...wide, [q.id]: 1 })} toggle={p.toggle} /> : <Card key={q.id} q={q} {...p} />)}</section> })}
+    {!shown.length && <div className="empty">ยังไม่มีข้อสอบ{slot ? 'ในช่องนี้' : 'ในหัวข้อนี้'}</div>}
+    {t && <button className="btn block mt12" onClick={() => setSheet({ k: 'edit', q: { topic: t.id, cell: slot && slot !== '?' ? slot : null, stem: '', opts: ['', '', '', ''], ans: null, imgs: [] } })}><Icon name="plus" />เพิ่มข้อสอบเอง</button>}</>
+}
+const repText = r => r.past ? `คล้ายข้อที่เคยออกในรอบ ${r.past}` : 'คล้ายกับอีกข้อในรอบนี้'
+const Mini = ({ q, rep, open, toggle }) => <article className="card mini"><button className="mb" onClick={open}><span>{q.stem}</span><small>{q.ans == null ? 'ไม่พบเฉลย' : `เฉลย ${LET[q.ans]}. ${q.opts[q.ans]}`}</small>{rep[q.id] && <small className="amb">{repText(rep[q.id])}</small>}</button><Tg label="ใช้สอบ" onClick={() => toggle(q)} /></article>
+export function CellSelect({ value, topic, onChange, id }) {
+  const own = topic ? COLS.filter(c => topic.cells[c]) : []
+  return <select id={id} aria-label="ช่อง spec" className={value ? '' : 'miss'} value={value || ''} onChange={e => onChange(e.target.value || null)}><option value="">เลือกช่อง spec</option>{own.length > 0 && <optgroup label="ช่องที่หัวข้อนี้ต้องการ">{own.map(c => <option key={c} value={c}>{cname(c)}</option>)}</optgroup>}<optgroup label="ช่องอื่น">{COLS.filter(c => !own.includes(c)).map(c => <option key={c} value={c}>{cname(c)}</option>)}</optgroup></select>
+}
+export const TopicSelect = ({ value, raw, topics, onChange, id }) => <select id={id} aria-label="หัวข้อ" className={value ? '' : 'miss'} value={value || ''} onChange={e => onChange(e.target.value || null)}><option value="">เลือกหัวข้อ{raw ? ` (พิมพ์มาว่า ${raw})` : ''}</option>{topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+function Card({ q, tp, round, qs, rep, toggle, place, setSheet }) {
+  const t = round.topics.find(x => x.id === q.topic), mates = q.caseId ? qs.filter(x => x.caseId === q.caseId).sort((a, b) => a.n - b.n) : []
+  return <article className={'card q' + (q.use ? ' use' : '')}>{tp && <small className="mute">{t?.name || 'ยังไม่จับคู่หัวข้อ: ' + q.topicRaw}</small>}
+    {q.caseId && <div className="case"><small>โจทย์ร่วม {mates.length} ข้อ (ข้อย่อย {mates.findIndex(x => x.id === q.id) + 1})</small>{q.caseStem}{q.caseImgs?.map((s, i) => <img key={i} src={s} alt="รูปประกอบ" />)}</div>}
+    <p className="stem">{q.stem}</p>{q.imgs?.map((s, i) => <img key={i} src={s} alt="รูปประกอบโจทย์" />)}
+    <ol className="ops">{q.opts.map((o, i) => <li key={i} className={q.ans === i ? 'ok' : ''}><span>{LET[i]}.</span><span>{o}</span>{q.ans === i && <Icon name="check" />}</li>)}</ol>
+    {q.warn?.length > 0 && <div className="wrn"><Icon name="warn" /><span>{q.warn.join(' · ')}</span></div>}{rep[q.id] && <div className="wrn"><Icon name="copy" /><span>{repText(rep[q.id])}</span></div>}
+    <div className="meta">{!q.topic && <TopicSelect raw={q.topicRaw} topics={round.topics} onChange={v => place(q, { topic: v })} />}<CellSelect value={q.cell} topic={t} onChange={v => place(q, { cell: v })} /></div>
+    <div className="acts"><Tg on={q.use} label="ใช้สอบ" onClick={() => toggle(q)} /><b>ใช้สอบ</b><span className="sp" /><button className="icb" aria-label="แก้ไข" onClick={() => setSheet({ k: 'edit', q })}><Icon name="edit" /></button><button className="icb" aria-label="ลบ" onClick={() => setSheet({ k: 'del', title: 'ลบข้อสอบนี้?', text: q.stem.slice(0, 140), go: () => D.deleteQ(q.id) })}><Icon name="trash" /></button></div>
+    <small className="src">{q.file}{q.how ? ` · เฉลยอ่านจาก${q.how}` : ''}</small></article>
+}

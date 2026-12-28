@@ -58,6 +58,10 @@ const P = {
   sheet: <><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>,
   crop: <path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14" />,
   rotate: <><path d="M20 12a8 8 0 11-2.3-5.7" /><path d="M20 4v5h-5" /></>,
+  grid: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16M15 4v16" /></>,
+  minus: <path d="M5 12h14" />,
+  warn: <><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.01" /></>,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" /></>,
   stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
 }
 export default function Icon({ name, size }) {

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "firebase": "^11.10.0",
+    "jszip": "^3.10.1",
     "next": "^15.1.0",
     "pdfjs-dist": "5.4.530",
     "qrcode": "^1.5.4",
