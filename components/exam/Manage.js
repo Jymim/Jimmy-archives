@@ -7,7 +7,7 @@ import { Spin } from '../Spin'
 import { toast } from '@/lib/toast'
 import { adminSignOut } from '@/lib/me'
 import * as D from '@/lib/exam/db'
-import { COLS, LET, cname, short, skOf, lvName, need, tally, unread, findRepeats, matchTopic } from '@/lib/exam/spec'
+import { COLS, LET, cname, short, skOf, lvName, need, tally, unread, findRepeats, matchTopic, byName } from '@/lib/exam/spec'
 import Editor from './Editor'
 import Spec from './Spec'
 import Export from './Export'
@@ -155,7 +155,7 @@ function People({ me, onClose }) {
 // ---------- question bank ----------
 function Bank({ filter, setFilter, round, qs, oldN, T, rep, files, setSheet, go, run, ...rest }) {
   const [find, setFind] = useState(''), [max, setMax] = useState(40)
-  const ts = round.topics, sum = ts.reduce((a, t) => a + need(t), 0), got = ts.reduce((a, t) => a + T.filled(t), 0), un = qs.filter(q => !q.topic).length, v = find.trim().toLowerCase()
+  const ts = useMemo(() => byName(round.topics), [round.topics]), sum = ts.reduce((a, t) => a + need(t), 0), got = ts.reduce((a, t) => a + T.filled(t), 0), un = qs.filter(q => !q.topic).length, v = find.trim().toLowerCase()
   // opens on the topics nobody has sent questions for; on all topics once there are none left
   const sent = t => qs.filter(q => q.topic === t.id && !q.from).length, wait = ts.filter(t => !sent(t)).length
   const st = filter.rid === round.id ? filter.v : wait && !round.ended ? 'wait' : 'all', setSt = v => setFilter({ rid: round.id, v })
@@ -226,7 +226,7 @@ export function CellSelect({ value, topic, onChange, id }) {
   const own = topic ? COLS.filter(c => topic.cells[c]) : []
   return <select id={id} aria-label="ช่อง spec" className={value ? '' : 'miss'} value={value || ''} onChange={e => onChange(e.target.value || null)}><option value="">เลือกช่อง spec</option>{own.length > 0 && <optgroup label="ช่องที่หัวข้อนี้ต้องการ">{own.map(c => <option key={c} value={c}>{cname(c)}</option>)}</optgroup>}<optgroup label="ช่องอื่น">{COLS.filter(c => !own.includes(c)).map(c => <option key={c} value={c}>{cname(c)}</option>)}</optgroup></select>
 }
-export const TopicSelect = ({ value, raw, topics, onChange, id }) => <select id={id} aria-label="หัวข้อ" className={value ? '' : 'miss'} value={value || ''} onChange={e => onChange(e.target.value || null)}><option value="">เลือกหัวข้อ{raw ? ` (พิมพ์มาว่า ${raw})` : ''}</option>{topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+export const TopicSelect = ({ value, raw, topics, onChange, id }) => <select id={id} aria-label="หัวข้อ" className={value ? '' : 'miss'} value={value || ''} onChange={e => onChange(e.target.value || null)}><option value="">เลือกหัวข้อ{raw ? ` (พิมพ์มาว่า ${raw})` : ''}</option>{byName(topics).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
 function Card({ q, tp, round, rounds, qs, pool = [], rep, toggle, place, setSheet }) {
   const t = round.topics.find(x => x.id === q.topic), o = q.from || q.src, mates = q.caseId ? [...qs, ...pool].filter(x => x.caseId === q.caseId).sort((a, b) => a.n - b.n) : []
   return <article className={'card q' + (q.use ? ' use' : '') + (o ? ' old' : '')}>{o && <div className="oldl"><Icon name="clock" /><span><b>จากรอบ {rounds.find(r => r.id === o.round)?.name || o.name}</b> · อัปโหลด {new Date(q.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>}{tp && <small className="mute">{t?.name || 'ยังไม่จับคู่หัวข้อ: ' + q.topicRaw}</small>}

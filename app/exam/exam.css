@@ -119,8 +119,9 @@ main.exam{position:relative;z-index:1;padding:calc(14px + env(safe-area-inset-to
 .exam .stp button{width:44px;height:44px;border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;background:#fff}
 .exam .two{display:flex;gap:8px;flex-wrap:wrap}
 .exam .two .btn{flex:1 1 140px}
-.exam .paper{background:#fff;border-radius:4px;box-shadow:0 2px 14px rgba(60,40,10,.18);padding:clamp(18px,6vw,56px);margin:14px auto;max-width:760px}
-.exam .paper h2{text-align:center;font-size:1.3rem}
+@font-face{font-family:"TH Sarabun New";src:url("/exam/THSarabunNew.ttf") format("truetype");font-display:swap}
+.exam .paper{font:21.33px/1.3 "TH Sarabun New","Sarabun",sans-serif;background:#fff;border-radius:4px;box-shadow:0 2px 14px rgba(60,40,10,.18);padding:clamp(18px,6vw,56px);margin:14px auto;max-width:760px}
+.exam .paper h2{text-align:center;font:700 29px/1.25 "TH Sarabun New","Sarabun",sans-serif}.exam .paper h2.pt{font-size:35px}.exam .paper .ps{font-size:27px}.exam .plg{display:flex;justify-content:center;gap:18px;margin-bottom:6px}.exam .plg img{height:87px}
 .exam .c{text-align:center;font-weight:600;margin-bottom:14px}
 .exam .ph2{margin:16px 0 4px;white-space:pre-wrap}
 .exam .pqq{display:flex;gap:8px;margin-top:14px}
