@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import Icon from '../Icon'
-import { Act, Box, Step } from './ui'
+import { Act, Box, Cat, Step } from './ui'
 import { SK, COLS, lvOf, cname, need, newId, matchTopic } from '@/lib/exam/spec'
 import { editRound, dropTopic, patchMany, giveBack } from '@/lib/exam/db'
 import { toast } from '@/lib/toast'
@@ -13,12 +13,12 @@ export default function Spec({ round, qs, T, setSheet }) {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return
     try { const { parseSpec } = await import('@/lib/exam/doc'), r = await parseSpec(await f.arrayBuffer(), COLS); if (!r.topics.length) return toast('ไม่พบ table of spec ในไฟล์นี้', 4000); setBox({ k: 'imp', ...r }) } catch (x) { console.warn(x); toast('เปิดไฟล์นี้ไม่ได้ ต้องเป็น .docx', 4000) }
   }
-  return <><div className="pghead"><h1>Table of spec</h1><button className="btn sm" onClick={() => setBox({ k: 'name', v: '' })}><Icon name="plus" />หัวข้อ</button><label className="btn sm" htmlFor="sp-f"><Icon name="upload" />Word</label><input id="sp-f" className="vh" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={read} /></div>
-    {!ts.length ? <div className="card empty">นำเข้าตารางจากไฟล์ Word หรือเพิ่มหัวข้อเอง</div> : <><p className="hint">แตะช่องเพื่อกำหนดจำนวน แตะชื่อเพื่อแก้หัวข้อ ตัวเลขคือ เลือกแล้ว/ต้องการ</p>
+  return <><section className="card specc"><Cat n="peek" className="c-peek" w={76} /><div className="pghead"><h1>Table of spec</h1><button className="btn sm" onClick={() => setBox({ k: 'name', v: '' })}><Icon name="plus" />หัวข้อ</button><label className="btn sm" htmlFor="sp-f"><Icon name="upload" />Word</label><input id="sp-f" className="vh" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={read} /></div>
+    {!ts.length ? <div className="empty">นำเข้าตารางจากไฟล์ Word หรือเพิ่มหัวข้อเอง</div> : <><p className="hint">แตะช่องเพื่อกำหนดจำนวน แตะชื่อเพื่อแก้หัวข้อ ตัวเลขคือ เลือกแล้ว/ต้องการ</p>
       <div className="spec"><table><thead><tr><th className="name" rowSpan={2}>หัวข้อ</th>{SK.map(s => <th key={s[0]} colSpan={lvOf(s[0]).length} className="gl">{s[1]}</th>)}<th rowSpan={2} className="gl">รวม</th></tr><tr>{COLS.map(c => <th key={c} className={'lv ' + line(c)}>{SHORT[c.split('.')[1]]}</th>)}</tr></thead>
         <tbody>{ts.map(t => <tr key={t.id}><th className="name"><button onClick={() => setBox({ k: 'name', t, v: t.name })}>{t.name}</button></th>{COLS.map(c => { const n = t.cells[c] || 0, u = T.used(t.id, c); return <td key={c} className={line(c)}><button className={'cl ' + (n || u ? u > n ? 'o' : u === n ? 'g' : 'r' : '')} aria-label={`${t.name} ${cname(c)}`} onClick={() => setBox({ k: 'cell', t, c, n })}>{n || u ? `${u}/${n}` : ''}</button></td> })}<td className="gl"><span className={'cl ' + (T.full(t) ? 'g' : 'r')}>{T.filled(t)}/{need(t)}</span></td></tr>)}</tbody>
         <tfoot><tr><th className="name">รวม</th>{COLS.map(c => <td key={c} className={line(c)}>{sum(c) || ''}</td>)}<td className="gl">{ts.reduce((a, t) => a + need(t), 0)}</td></tr></tfoot></table></div>
-      <div className="keys"><span><i className="g" />ครบ</span><span><i className="r" />ยังไม่ครบ</span><span><i className="o" />เกิน spec</span></div></>}
+      <div className="keys"><span><i className="g" />ครบ</span><span><i className="r" />ยังไม่ครบ</span><span><i className="o" />เกิน spec</span></div></>}</section>
     {box?.k === 'cell' && <Box title={cname(box.c)} onClose={close}><p>{box.t.name}</p><div className="srow flat"><span className="grow">จำนวนข้อที่ต้องการ</span><Step v={box.n} set={n => setBox({ ...box, n })} /></div><Act className="btn primary block" onClick={async () => { await editRound(round.id, r => ({ topics: r.topics.map(t => { if (t.id !== box.t.id) return t; const cells = { ...t.cells }; if (box.n) cells[box.c] = box.n; else delete cells[box.c]; return { ...t, cells } }) })); close() }}>บันทึก</Act></Box>}
     {box?.k === 'name' && <Box title={box.t ? 'แก้ไขหัวข้อ' : 'เพิ่มหัวข้อ'} onClose={close}><div className="field"><label htmlFor="tn">ชื่อหัวข้อ</label><input id="tn" maxLength={150} value={box.v} onChange={e => setBox({ ...box, v: e.target.value })} /></div><Act className="btn primary block" disabled={!box.v.trim()} onClick={async () => { const name = box.v.trim(); await editRound(round.id, r => ({ topics: box.t ? r.topics.map(t => t.id === box.t.id ? { ...t, name } : t) : [...r.topics, { id: newId(8), name, cells: {} }] })); close() }}>บันทึก</Act>
       {box.t && <button className="btn danger block mt12" onClick={() => { const t = box.t; close(); setSheet({ k: 'del', title: 'ลบหัวข้อนี้?', text: `${t.name} ข้อสอบในหัวข้อนี้จะย้ายไปกลุ่มยังไม่จับคู่หัวข้อ`, go: () => dropTopic(round, t.id, qs) }) }}>ลบหัวข้อนี้</button>}</Box>}

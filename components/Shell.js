@@ -15,12 +15,12 @@ export default function Shell({ children }) {
   return usePathname().startsWith('/exam') ? <Bare>{children}</Bare> : <Full>{children}</Full>
 }
 function Bare({ children }) {
-  const s = useSettings(), [season, setSeason] = useState(null)
-  useEffect(() => {
-    apply(s); const id = s.seasonal ? currentSeason() : null; setSeason(id)
+  const s = useSettings()
+  useEffect(() => { // plain cream page; only the buttons follow the festival
+    apply(s); const id = s.seasonal ? currentSeason() : null
     if (id && !s.accent && SEASON[id]) document.documentElement.style.setProperty('--th', SEASON[id].acc)
   }, [s])
-  return <><SeasonBg id={season} />{children}</>
+  return children
 }
 function Full({ children }) {
   const path = usePathname(), router = useRouter(), s = useSettings(), t = useT(), lang = useLang(), me = useMe()

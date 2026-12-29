@@ -4,7 +4,8 @@ import Sheet from '../Sheet'
 import Icon from '../Icon'
 import { Spin } from '../Spin'
 import { toast } from '@/lib/toast'
-export const Brand = () => <div className="ebrand"><img src="/logo-mark.png" alt="" /><span>Jimmy Archives</span></div>
+export const Brand = () => <div className="ebrand"><img src="/exam/cats/logo.webp" alt="" width="420" height="249" /><span>Jimmy Archives</span></div>
+export const Cat = ({ n, w, className = '' }) => <img className={'cat ' + className} src={`/exam/cats/${n}.webp`} width={w} alt="" />
 // Button that spins and locks until its work is done. Errors show at the bottom of the screen.
 export function Act({ onClick, icon, children, className = 'btn', ...rest }) {
   const [busy, setBusy] = useState(false)
