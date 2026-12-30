@@ -4,6 +4,8 @@
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Icon from '@/components/Icon'
+import PageHead from '@/components/PageHead'
+import { Cat } from '@/components/exam/ui'
 import { useT } from '@/components/Lang'
 import SheetSend from '@/components/SheetSend'
 import { useDocLive } from '@/lib/game'
@@ -15,9 +17,9 @@ function Page() {
   const id = sp.get('ws') || cfg?.wsId || null
   const ws = useDocLive(id ? ['worksheets', id] : null)
   const [fi, setFi] = useState(null)
-  const head = <div className="pghead"><h1>{t('Worksheet', 'ใบงาน')}</h1></div>
+  const head = <PageHead title={t('Worksheet', 'ใบงาน')} cat="calico" w={150} />
   if ((!sp.get('ws') && cfg === undefined) || (id && ws === undefined)) return <>{head}<div className="pageload"><span className="spin" /></div></>
-  if (!ws || !ws.open) return <>{head}<div className="card wait"><img src="/logo-full.png" alt="" style={{ width: 'min(240px,65%)' }} />
+  if (!ws || !ws.open) return <>{head}<div className="card wait"><Cat n="orange" w={190} />
     <h3>{ws ? t('This worksheet is closed', 'ใบงานนี้ปิดรับแล้ว') : t('No worksheet is open right now', 'ตอนนี้ยังไม่มีใบงานที่เปิดรับ')}</h3>
     <div className="hint">{t('Scan the QR on the screen in class when the teacher opens one.', 'สแกน QR บนจอในห้องเรียนเมื่ออาจารย์เปิดใบงาน')}</div></div></>
   const srcs = srcsOf(ws), cur = srcs.length === 1 ? 0 : fi
@@ -31,4 +33,4 @@ function Page() {
     <SheetSend key={`${ws.id}-${cur}`} ws={ws} fi={cur} base={srcs[cur].base} />
   </>
 }
-export default function Sheet() { return <Suspense fallback={<div className="pageload"><span className="spin" /></div>}><Page /></Suspense> }
+export default function Sheet() { return <Suspense fallback={<div className="pageload"><span className="spin" /></div>}><div className="nw"><Page /></div></Suspense> }

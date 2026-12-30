@@ -47,7 +47,7 @@ function Editor({ id }) {
     if (!confirm(t('Delete this quiz?', 'ลบ quiz นี้?'))) return
     setBusy('del'); try { await deleteDoc(ref('quizzes', id)); toast(t('Quiz deleted', 'ลบ quiz แล้ว')); router.replace('/quiz') } catch (e) { setErr(e.message); setBusy('') }
   }
-  return (<>
+  return (<div className="nw">
     <div className="pghead"><Link className="icb" href="/quiz" aria-label={t('Back', 'กลับ')}><Icon name="back" /></Link><h1>{isNew ? t('New quiz', 'สร้าง quiz') : t('Edit quiz', 'แก้ไข quiz')}</h1></div>
     <div className="card">
       <div className="field"><label htmlFor="qt">{t('Title', 'ชื่อ quiz')}</label><input id="qt" value={q.title} onChange={e => up({ title: e.target.value })} /></div>
@@ -80,6 +80,6 @@ function Editor({ id }) {
       {!isNew && <button className="btn danger" onClick={remove} disabled={!!busy} aria-label={t('Delete quiz', 'ลบ quiz')}>{busy === 'del' ? <Spin /> : <Icon name="trash" />}</button>}
       <button className="btn primary" style={{ flex: 1 }} onClick={save} disabled={!!busy}>{busy === 'save' ? <Spin /> : <Icon name="check" />}{t('Save', 'บันทึก')}</button>
     </div>
-  </>)
+  </div>)
 }
 export default function Page({ params }) { const { id } = use(params); return <Suspense fallback={<div className="pageload"><span className="spin" /></div>}><Editor id={id} /></Suspense> }

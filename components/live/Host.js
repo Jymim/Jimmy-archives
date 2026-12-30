@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import Icon from '../Icon'
 import QR from '../QR'
 import Avatar from '../Avatar'
+import { Cat } from '../exam/ui'
 import { Spin } from '../Spin'
 import { useT } from '../Lang'
 import { Shape } from '../quizkit'
@@ -78,7 +79,7 @@ export function Projector({ h, quiz, onClose }) {
       <div className="pbar"><b style={{ flex: 1, minWidth: 120 }}>{quiz.title}{G.phase !== 'lobby' ? ` · ${t('Q', 'ข้อ')} ${G.qi + 1}/${quiz.qs.length}` : ''}</b>
         <div className="seg" role="group" aria-label={t('Advance', 'การเลื่อนข้อ')}><button className={!G.auto ? 'on' : ''} onClick={() => setAuto(G.id, false)}>{t('Manual', 'กดเอง')}</button><button className={G.auto ? 'on' : ''} onClick={() => setAuto(G.id, true)}>{t('Auto', 'อัตโนมัติ')}</button></div>
         <button className="btn" onClick={onClose} aria-label={t('Close projector view', 'ออกจากจอโปรเจกเตอร์')}><Icon name="x" /></button></div>
-      <div className="pbody">{body}</div>
+      <div className="pbody">{body}<div className="pcat" aria-hidden="true"><Cat n={G.phase === 'lobby' ? 'books' : G.phase === 'q' || G.phase === 'res' ? 'peek' : 'send'} w={240} /></div></div>
       <div className="pbar" style={{ justifyContent: 'flex-end' }}>
         <span style={{ flex: 1, opacity: .9 }}>{h.autoLeft > 0 ? `${t('Next in', 'ไปต่อใน')} ${h.autoLeft} ${t('s', 'วินาที')}` : ''}</span>
         {G.phase === 'q' && <button className="btn" disabled={!!busy} onClick={() => act('skip', h.skip)}>{busy === 'skip' ? <Spin /> : <Icon name="skip" />}{t('Skip question', 'ข้ามข้อนี้')}</button>}

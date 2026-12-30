@@ -2,7 +2,7 @@ export const metadata = { title: 'Privacy · Jimmy Archives' }
 // Short privacy note (linked from the Google sign-in / Drive permission screen).
 export default function Privacy() {
   return (
-    <div className="card" style={{ lineHeight: 1.7 }}>
+    <div className="card nw" style={{ lineHeight: 1.7 }}>
       <h1 style={{ fontSize: '1.3rem', marginBottom: 10 }}>Privacy policy · นโยบายความเป็นส่วนตัว</h1>
       <p>Jimmy Archives เป็นคลัง lecture และวิดีโอสำหรับการเรียนการสอนศัลยศาสตร์ ดูแลโดย นพ.ภานุพงษ์ ใหม่คำ</p>
       <ul>

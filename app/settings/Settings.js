@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import Icon from '@/components/Icon'
+import PageHead from '@/components/PageHead'
 import { useMe, adminSignIn, adminSignOut } from '@/lib/me'
 import { useDrive, linkDrive, unlinkDrive, getToken, ensureRoots } from '@/lib/drive'
 import { offlineList, clearOffline } from '@/lib/pdf'
@@ -80,9 +81,8 @@ export default function Settings() {
   useEffect(() => { setNow(seasonName(currentSeason(), lang)) }, [lang])
   const pickLang = v => { document.cookie = `ja_lang=${v};path=/;max-age=31536000;samesite=lax`; router.refresh() }
   return (
-    <div className="sdisp" style={{ maxWidth: 640, margin: '0 auto' }}>
-      <h2 style={{ margin: '6px 4px 0' }}>{t('Settings', 'ตั้งค่า')}</h2>
-      <div className="sgh">{t('Appearance', 'รูปลักษณ์')}</div>
+    <div className="sdisp">
+      <PageHead title={t('Settings', 'ตั้งค่า')} cat="grey" w={160} />
       <div className="scard">
         <div className="srow"><span className="grow">{t('Language', 'ภาษา')}</span><Seg value={lang} label="Language" items={[['th', 'ไทย'], ['en', 'EN']]} onPick={pickLang} /></div>
         <div className="srow"><span className="grow">{t('Text size', 'ขนาดตัวอักษร')}</span><Seg value={s.size} label="Text size" items={[['s', t('Small', 'เล็ก')], ['m', t('Medium', 'กลาง')], ['l', t('Large', 'ใหญ่')]]} onPick={v => setSettings({ size: v })} /></div>

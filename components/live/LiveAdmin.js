@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Icon from '../Icon'
+import PageHead from '../PageHead'
+import { Cat } from '../exam/ui'
 import { Spin } from '../Spin'
 import { useT } from '../Lang'
 import Presenter from './Presenter'
@@ -43,11 +45,14 @@ export default function LiveAdmin() {
       {live?.quizId === q.id ? <span className="badge ok"><span className="live" style={{ marginRight: 2 }} />Live</span>
         : <button className="btn sm primary" onClick={() => activate(q)} disabled={!!busy}>{busy === q.id && <Spin />}{t('Activate', 'เปิดใช้งาน')}</button>}</div>)
   return (<>
-    <div className="pghead"><h1>{t('Live lecture & quiz', 'Live lecture และ quiz')}</h1></div>
-    <div className="card"><h3>{t('Lecture to present', 'เลือก lecture ที่จะสอน')}</h3>
+    <PageHead title={t('Live lecture & quiz', 'Live lecture และ quiz')} cat="calico" w={172} />
+    <div className="cols lv">
+    <div className="lv-p card"><h3>{t('Lecture to present', 'เลือก lecture ที่จะสอน')}</h3>
       <FileTree items={items} selId={lec?.id} onPick={pick} />
       {lecs && !lecs.length && <div className="hint" style={{ marginTop: 8 }}>{t('Upload a PDF or add a Google Slides / Canva link in the File manager first.', 'อัปโหลด PDF หรือเพิ่มลิงก์ Google Slides / Canva ที่หน้าคลังไฟล์ก่อน')}</div>}
     </div>
+    <div className="lv-m">
+    {!lec && items && <div className="card wait"><Cat n="grey" w={150} /><h3 style={{ justifyContent: 'center' }}>{t('Choose a lecture to present', 'เลือก lecture ที่จะสอนจากรายการ')}</h3></div>}
     {lec && <div ref={presRef} className="card" style={{ scrollMarginTop: 70 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
         <span className={'fi ' + lec.type} style={{ width: 36, height: 36 }}><Icon name={TYPE_ICON[lec.type] || 'file'} /></span>
@@ -55,7 +60,6 @@ export default function LiveAdmin() {
         <button className="icb" onClick={() => { router.replace('/live', { scroll: false }); setFlash(0) }} aria-label={t('Close', 'ปิด')}><Icon name="x" /></button></div>
       <Presenter key={lec.id} item={lec} lecZone={items.find(x => x.id === lec.parent && x.role === 'lecture')?.zone} onQuiz={() => (h.G ? setProj(true) : quizRef.current?.scrollIntoView({ behavior: 'smooth' }))} />
     </div>}
-    {lec && items && <WorksheetCard key={lec.id} lec={lec} items={items} />}
     <div ref={quizRef} />
     {h.G && h.G.phase !== 'closed' && <HostCard h={h} quiz={liveQuiz} onProjector={() => setProj(true)} />}
     {lec && <><div className="sec"><b>{t('Quiz for this lecture', 'Quiz ของ lecture นี้')}</b><span>{t('Right below the slides', 'เลื่อนลงมาจากสไลด์ได้เลย')}</span></div>
@@ -63,6 +67,9 @@ export default function LiveAdmin() {
         <Link className="btn block" style={{ marginTop: 10 }} href={`/quiz/new?lec=${lec.id}`}><Icon name="plus" />{t('New quiz for this lecture', 'สร้าง quiz ให้ lecture นี้')}</Link></div></>}
     {alone.length > 0 && <><div className="sec"><b>{t('Standalone quizzes', 'Quiz แยกเดี่ยว')}</b></div><div className="card">{alone.map(row)}</div></>}
     {!lec && quizzes.filter(q => q.lec).length > 0 && <div className="hint" style={{ margin: '0 4px' }}>{t('Quizzes linked to a lecture appear after you choose that lecture.', 'quiz ที่ผูกกับ lecture จะขึ้นเมื่อเลือก lecture นั้น')}</div>}
+    </div>
+    {lec && items && <div className="lv-w"><WorksheetCard key={lec.id} lec={lec} items={items} /></div>}
+    </div>
     {proj && h.G && <Projector h={h} quiz={liveQuiz} onClose={() => setProj(false)} />}
   </>)
 }

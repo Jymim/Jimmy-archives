@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Icon from '@/components/Icon'
+import PageHead from '@/components/PageHead'
 import Sheet from '@/components/Sheet'
 import { Spin } from '@/components/Spin'
 import { useT } from '@/components/Lang'
@@ -20,8 +21,8 @@ function Videos() {
     return onSnapshot(q, s => setList(s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at || 0) - (a.at || 0))), () => setList([]))
   }, [me.admin, me.ready, me.hint])
   return (<>
-    <div className="pghead"><h1>{t('Videos', 'วิดีโอ')}</h1></div>
-    {me.admin && <button className="btn primary block" style={{ marginBottom: 12 }} onClick={() => setEdit({})}><Icon name="plus" />{t('Add video link', 'เพิ่มลิงก์วิดีโอ')}</button>}
+    <PageHead title={t('Videos', 'วิดีโอ')} cat="orange" w={156} />
+    {me.admin && <div className="card"><button className="btn primary block" onClick={() => setEdit({})}><Icon name="plus" />{t('Add video link', 'เพิ่มลิงก์วิดีโอ')}</button></div>}
     {list === null ? <div className="empty"><span className="spin" /></div> : !list.length ? <div className="card empty">{t('No videos yet', 'ยังไม่มีวิดีโอ')}</div> :
       <div className="vgrid">{list.map(v => (
         <button key={v.id} className="vc" onClick={() => setPlay(v)}>

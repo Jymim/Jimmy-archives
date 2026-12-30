@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Icon from '../Icon'
 import Avatar from '../Avatar'
+import PageHead from '../PageHead'
+import { Cat } from '../exam/ui'
 import { Spin } from '../Spin'
 import { useT } from '../Lang'
 import { Shape } from '../quizkit'
@@ -43,12 +45,12 @@ export default function Player() {
   useEffect(() => { if (G?.phase !== 'q') return; const h = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(h) }, [G?.phase])
   useEffect(() => { setSent({}); setStep('nick'); setPhoto(null) }, [gid])
 
-  const head = <><div className="pghead"><h1>Live quiz</h1></div>
+  const head = <><PageHead title="Live quiz" sub={gid && G && G.phase !== 'closed' ? G.title : ''} cat="peek" w={118} />
     {wsCfg?.wsId && <Link href={`/sheet?ws=${wsCfg.wsId}`} className="btn primary block" style={{ marginBottom: 12 }}><Icon name="sheet" />{t('A worksheet is open, tap to open it', 'มีใบงานเปิดรับอยู่ แตะเพื่อเปิด')}</Link>}</>
-  if (live === undefined || (gid && G === undefined)) return <>{head}<div className="pageload"><span className="spin" /></div></>
-  if (!gid || !G || G.phase === 'closed') return (<>{head}
-    <div className="card wait"><img src="/logo-full.png" alt="" style={{ width: 'min(260px,70%)', animation: 'bob 2.4s ease-in-out infinite alternate' }} />
-      <h3>{t('No quiz is open right now', 'ตอนนี้ยังไม่มี quiz ที่เปิดอยู่')}</h3><div className="hint">{t('This page updates by itself when the teacher opens a quiz. Or scan the QR in class.', 'เมื่ออาจารย์เปิด quiz หน้านี้จะแสดงขึ้นมาเอง หรือสแกน QR บนจอในห้องเรียน')}</div></div></>)
+  if (live === undefined || (gid && G === undefined)) return <div className="ph">{head}<div className="pageload"><span className="spin" /></div></div>
+  if (!gid || !G || G.phase === 'closed') return (<div className="ph">{head}
+    <div className="card wait"><Cat n="orange" w={190} />
+      <h3>{t('No quiz is open right now', 'ตอนนี้ยังไม่มี quiz ที่เปิดอยู่')}</h3><div className="hint">{t('This page updates by itself when the teacher opens a quiz. Or scan the QR in class.', 'เมื่ออาจารย์เปิด quiz หน้านี้จะแสดงขึ้นมาเอง หรือสแกน QR บนจอในห้องเรียน')}</div></div></div>)
 
   const joined = me && me.nick
   async function join(withPhoto) {
@@ -77,8 +79,8 @@ export default function Player() {
   } else if (G.phase === 'lobby') b = <div className="card wait"><Avatar p={me} size={110} /><h3>{me.nick}</h3><div className="hint">{t('You are in. Waiting for the teacher to start.', 'เข้าห้องแล้ว รออาจารย์เริ่ม quiz')}</div></div>
   else if (G.phase === 'q') {
     const left = Math.max(0, Math.ceil((G.qTime || 20) - (now - (ms(G.qStart) || now)) / 1000))
-    b = sent[G.qi] == null ? <><div className="hint" style={{ textAlign: 'center', marginBottom: 8 }}>{t('Question', 'ข้อ')} {G.qi + 1} · {left} {t('s', 'วินาที')} · {t('Look at the screen', 'ดูคำถามบนจอ')}</div>
-      <div className="pansw">{[0, 1, 2, 3].map(i => <button key={i} className={'q' + i} onClick={() => answer(i)} aria-label={`${t('Choice', 'ตัวเลือก')} ${i + 1}`}><Shape i={i} /></button>)}</div></>
+    b = sent[G.qi] == null ? <div className="card"><div className="hint" style={{ textAlign: 'center', marginBottom: 12 }}>{t('Question', 'ข้อ')} {G.qi + 1} · {left} {t('s', 'วินาที')} · {t('Look at the screen', 'ดูคำถามบนจอ')}</div>
+      <div className="pansw">{[0, 1, 2, 3].map(i => <button key={i} className={'q' + i} onClick={() => answer(i)} aria-label={`${t('Choice', 'ตัวเลือก')} ${i + 1}`}><Shape i={i} /></button>)}</div></div>
       : <div className="card wait"><h3>{sent[G.qi] === 'late' ? t('Too late for this one', 'ส่งไม่ทันข้อนี้') : t('Answer sent', 'ส่งคำตอบแล้ว')}</h3><div className="hint">{t('Waiting for the others', 'รอเพื่อน ๆ ตอบให้ครบ')}</div></div>
   } else if (G.phase === 'res') {
     if (me.lq !== G.qi) b = <div className="card wait"><Spin /> {t('Checking…', 'กำลังตรวจคำตอบ…')}</div>
@@ -90,7 +92,5 @@ export default function Player() {
   } else if (G.phase === 'rank') b = <div className="card wait"><Avatar p={me} size={80} /><h3>{t('Total', 'คะแนนรวม')} {me.score || 0}</h3><div className="hint">{t('Correct', 'ตอบถูก')} {me.nc || 0} / {G.qi + 1} · {t('Check the big screen', 'ดูอันดับบนจอหน้าห้อง')}</div></div>
   else b = <div className="card wait"><Avatar p={me} size={90} /><h3>{t('Quiz finished', 'จบ quiz แล้ว')}</h3><div className="pts" style={{ color: 'var(--th)' }}>{me.score || 0}</div>
     <div className="hint">{t('total points', 'คะแนนรวม')} · {t('correct', 'ตอบถูก')} {me.nc || 0} / {G.nq}</div><div className="hint" style={{ marginTop: 10 }}>{t('Thanks for playing. Your photo is deleted when the teacher closes the game.', 'ขอบคุณที่ร่วมเล่น รูปของคุณจะถูกลบเมื่ออาจารย์ปิดเกม')}</div></div>
-  return (<>{head}
-    <div className="hostc" style={{ padding: '12px 16px' }}><div><small><span className="live" />{t('Live now', 'กำลังเปิดอยู่')}</small><b>{G.title}</b></div></div>
-    <div className="ph">{b}</div></>)
+  return <div className="ph">{head}{b}</div>
 }

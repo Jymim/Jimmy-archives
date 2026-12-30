@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Icon from '@/components/Icon'
 import Sheet from '@/components/Sheet'
+import PageHead from '@/components/PageHead'
 import WorksheetSection from '@/components/WorksheetSection'
 import { Spin } from '@/components/Spin'
 import { useT } from '@/components/Lang'
@@ -21,6 +22,8 @@ function Manager() {
   const t = useT(), me = useMe(), drive = useDrive(), sp = useSearchParams(), router = useRouter()
   const [items, setItems] = useState(null), [sheet, setSheet] = useState(null), [vbusy, setVbusy] = useState(''), [fbusy, setFbusy] = useState({})
   useEffect(() => { if (me.admin) return onSnapshot(col('items'), s => setItems(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => setItems([])) }, [me.admin])
+  const [open, setOpen] = useState(() => new Set())
+  useEffect(() => { try { setOpen(new Set(JSON.parse(localStorage.getItem('ja_files_open') || '[]'))) } catch {} }, [])
   const o = useMemo(() => organise(items || []), [items])
   const gId = sp.get('g'), lId = sp.get('l')
   const lec = lId && items ? items.find(x => x.id === lId && isLecture(x)) : null
@@ -31,6 +34,7 @@ function Manager() {
   if (!me.ready) return <div className="pageload"><span className="spin" /></div>
   if (!me.admin) return <div className="card empty">{t('Admin only. Sign in from Settings.', 'สำหรับ admin เท่านั้น เข้าสู่ระบบได้ที่หน้าตั้งค่า')} <Link href="/settings">{t('Settings', 'ตั้งค่า')}</Link></div>
   const close = () => setSheet(null)
+  const tog = id => setOpen(x => { const n = new Set(x); n.has(id) ? n.delete(id) : n.add(id); try { localStorage.setItem('ja_files_open', JSON.stringify([...n])) } catch {} return n })
   const crumbs = <div className="crumbs"><Link href="/files">{t('File manager', 'คลังไฟล์')}</Link>
     {grp && <><Icon name="chevron" /><Link href={`/files?g=${grp.id}`} className={lec ? '' : 'cur'}>{grp.name}</Link></>}
     {lec && <><Icon name="chevron" /><span className="cur">{lec.name}</span></>}</div>
@@ -60,42 +64,47 @@ function Manager() {
     const first = show.find(f => f.type === 'pdf') || show[0]
     body = <>
       {crumbs}
-      <div className="lhead"><span className="fi lec"><Icon name="book" /></span><h1>{lec.name}</h1><button className="icb" onClick={() => setSheet({ kind: 'lmore', item: lec })} aria-label={t('Lecture options', 'ตัวเลือกของ lecture')}><Icon name="dots" /></button></div>
-      <div className="card">
+      <PageHead title={<>{lec.name}<button className="icb" onClick={() => setSheet({ kind: 'lmore', item: lec })} aria-label={t('Lecture options', 'ตัวเลือกของ lecture')}><Icon name="dots" /></button></>} sub={`${files.length} ${t('files', 'ไฟล์')}`} cat="orange" w={150} />
+      <div className="cols"><div>
+      <div className="fm">{files.length ? files.map(f => <FileRow key={f.id} f={f} admin hid={f.zone !== 'public'} side={visSw(f)} onOpen={() => setSheet({ kind: 'view', item: f })} onMore={() => setSheet({ kind: 'fmore', item: f })} />) : <div className="empty">{t('No files yet', 'ยังไม่มีไฟล์')}</div>}</div>
+      <div className="toolbar" style={{ margin: '14px 0 18px' }}>
+        <button className="btn" onClick={() => setSheet({ kind: 'upload' })}><Icon name="upload" />{t('Upload files', 'อัปโหลดไฟล์')}</button>
+        <button className="btn" onClick={() => setSheet({ kind: 'link' })}><Icon name="link" />{t('Add Slides / Canva link', 'เพิ่มลิงก์ Slides / Canva')}</button></div>
+      </div><div>
+      <div className="card"><h3>{t('Who can see it', 'ใครเห็นได้')}</h3>
         <div className="seg">{[['public', 'globe', 'Public'], ['private', 'lock', 'Private']].map(([v, i, n]) => <button key={v} className={lec.zone === v ? 'on' : ''} onClick={() => vis(v)} disabled={!!vbusy}>{vbusy === v ? <Spin /> : <Icon name={i} />}{n}</button>)}</div>
         <div className="hint" style={{ marginTop: 8 }}>{lec.zone === 'public' ? t('Everyone can see this lecture. Choose which files with the switch on each file.', 'ทุกคนเห็น lecture นี้ เลือกได้ว่าจะเปิดไฟล์ไหนด้วยสวิตช์ท้ายแต่ละไฟล์') : t('Only you (admin) can see this lecture.', 'เห็นเฉพาะ admin ไฟล์ทั้งหมดถูกซ่อน')}</div>
         {files.length > 0 && (lec.zone === 'public'
           ? <div className="okbox" style={{ margin: '10px 0 0' }}><Icon name="globe" /><span>{t(`Visitors see ${files.filter(isPub).length} of ${files.length} files`, `เปิดให้ผู้เยี่ยมชมเห็น ${files.filter(isPub).length} จาก ${files.length} ไฟล์`)}</span></div>
           : <div className="mutbox"><Icon name="lock" /><span>{t('File switches are locked. When the lecture is Public again, each file goes back to its own setting. Worksheets still work in Live.', 'สวิตช์ของแต่ละไฟล์ถูกล็อกไว้ เมื่อเปลี่ยนกลับเป็น Public แต่ละไฟล์จะกลับเป็นค่าเดิม · ใบงานยังเปิดใช้ใน Live ได้เหมือนเดิม')}</span></div>)}
+      {first ? <Link className="btn primary block" style={{ marginTop: 14 }} href={`/live?lec=${first.id}`}><Icon name="cast" />{t('Present', 'ไปนำเสนอ')}</Link>
+        : <div className="hint" style={{ marginTop: 14 }}>{t('Add a PDF, Google Slides or Canva to present this lecture.', 'เพิ่ม PDF, Google Slides หรือ Canva เพื่อใช้นำเสนอ')}</div>}
       </div>
-      <div className="sec"><b>{t('Files in this lecture', 'ไฟล์ใน lecture')}</b><span>{files.length} {t('files', 'ไฟล์')}</span></div>
-      <div className="fm">{files.length ? files.map(f => <FileRow key={f.id} f={f} admin hid={f.zone !== 'public'} side={visSw(f)} onOpen={() => setSheet({ kind: 'view', item: f })} onMore={() => setSheet({ kind: 'fmore', item: f })} />) : <div className="empty">{t('No files yet', 'ยังไม่มีไฟล์')}</div>}</div>
-      <div className="toolbar" style={{ marginTop: 10 }}>
-        <button className="btn" onClick={() => setSheet({ kind: 'upload' })}><Icon name="upload" />{t('Upload files', 'อัปโหลดไฟล์')}</button>
-        <button className="btn" onClick={() => setSheet({ kind: 'link' })}><Icon name="link" />{t('Add Slides / Canva link', 'เพิ่มลิงก์ Slides / Canva')}</button></div>
-      {first ? <Link className="btn primary block" href={`/live?lec=${first.id}`}><Icon name="cast" />{t('Present', 'ไปนำเสนอ')}</Link>
-        : <div className="hint" style={{ margin: '0 4px' }}>{t('Add a PDF, Google Slides or Canva to present this lecture.', 'เพิ่ม PDF, Google Slides หรือ Canva เพื่อใช้นำเสนอ')}</div>}
       <WorksheetSection key={lec.id} lec={lec} grp={grp} driveOk={drive.ready} />
+      </div></div>
     </>
   } else if (grp) {
     const ls = o.lecturesOf(grp.id)
     body = <>
       {crumbs}
-      <div className="lhead"><span className="fi folder"><Icon name="folder" /></span><h1>{grp.name}</h1><button className="icb" onClick={() => setSheet({ kind: 'gmore', item: grp })} aria-label={t('Group options', 'ตัวเลือกของกลุ่ม')}><Icon name="dots" /></button></div>
-      <button className="btn primary block" style={{ marginBottom: 12 }} onClick={() => setSheet({ kind: 'new', group: grp.id })}><Icon name="plus" />{t('New lecture in this group', 'สร้าง lecture ในกลุ่มนี้')}</button>
+      <PageHead title={<>{grp.name}<button className="icb" onClick={() => setSheet({ kind: 'gmore', item: grp })} aria-label={t('Group options', 'ตัวเลือกของกลุ่ม')}><Icon name="dots" /></button></>} sub={`${ls.length} lecture`} cat="folder" w={142} />
+      <div className="card"><button className="btn primary block" onClick={() => setSheet({ kind: 'new', group: grp.id })}><Icon name="plus" />{t('New lecture in this group', 'สร้าง lecture ในกลุ่มนี้')}</button></div>
       <div className="fm">{ls.length ? ls.map(lecRow) : <div className="empty">{t('No lectures in this group yet', 'ยังไม่มี lecture ในกลุ่มนี้')}</div>}</div>
     </>
   } else body = <>
-    <div className="pghead"><h1>{t('File manager', 'คลังไฟล์')}</h1></div>
-    <div className="toolbar">
+    <PageHead title={t('File manager', 'คลังไฟล์')} sub={t('Kept in Google Drive', 'เก็บใน Google Drive')} cat="folder" w={142} />
+    <div className="card"><div className="toolbar" style={{ margin: 0 }}>
       <button className="btn primary" onClick={() => setSheet({ kind: 'new' })}><Icon name="plus" />{t('New lecture', 'สร้าง lecture')}</button>
       <button className="btn" onClick={() => setSheet({ kind: 'newg' })}><Icon name="folder" />{t('New group', 'สร้างกลุ่มใหม่')}</button>
-      <button className="btn" onClick={() => setSheet({ kind: 'sync' })}><Icon name="sync" />{t('Sync from Drive', 'Sync จาก Drive')}</button></div>
-    <div className="fm">{o.groups.length ? o.groups.map(g => (
-      <div className="fr" key={g.id}><span className="fi folder"><Icon name="folder" /></span>
-        <Link className="fn" href={`/files?g=${g.id}`}><b>{g.name}</b><small>{o.lecturesOf(g.id).length} lecture</small></Link>
-        <button className="icb" onClick={() => setSheet({ kind: 'gmore', item: g })} aria-label={t('Options for ', 'ตัวเลือกของ ') + g.name}><Icon name="dots" /></button></div>))
-      : <div className="empty">{t('No groups yet. Tap New lecture to start.', 'ยังไม่มีกลุ่ม กด "สร้าง lecture" เพื่อเริ่ม')}</div>}</div>
+      <button className="btn" onClick={() => setSheet({ kind: 'sync' })}><Icon name="sync" />{t('Sync from Drive', 'Sync จาก Drive')}</button></div></div>
+    {o.groups.length ? o.groups.map(g => { const ls = o.lecturesOf(g.id), op = open.has(g.id); return (
+      <div className="gcard" key={g.id}>
+        <div className="ghr"><button className="gh" onClick={() => tog(g.id)} aria-expanded={op}><span className="fi folder"><Icon name="folder" /></span>
+          <span className="fn"><b>{g.name}</b><small>{ls.length} lecture</small></span><span className="cv"><Icon name="chevron" /></span></button>
+          <button className="icb" onClick={() => setSheet({ kind: 'gmore', item: g })} aria-label={t('Options for ', 'ตัวเลือกของ ') + g.name}><Icon name="dots" /></button></div>
+        {op && <div className="gbody">{ls.map(lecRow)}<button className="addl" onClick={() => setSheet({ kind: 'new', group: g.id })}><Icon name="plus" />{t('New lecture in this group', 'สร้าง lecture ในกลุ่มนี้')}</button></div>}
+      </div>) })
+      : <div className="card empty">{t('No groups yet. Tap New lecture to start.', 'ยังไม่มีกลุ่ม กด "สร้าง lecture" เพื่อเริ่ม')}</div>}
     {o.old.length > 0 && <>
       <div className="sec"><b>{t('Older files (not in a lecture yet)', 'ไฟล์เดิม (ยังไม่อยู่ใน lecture)')}</b><span>{o.old.length}</span></div>
       <div className="hint" style={{ margin: '-4px 4px 8px' }}>{t('Move each file into a lecture with ⋯, or delete it.', 'กด ⋯ เพื่อย้ายแต่ละไฟล์เข้า lecture หรือลบทิ้ง')}</div>
