@@ -246,14 +246,14 @@ button.srow:active{background:var(--soft);transform:scale(.985)}
 .libsearch{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px;height:48px;margin-bottom:16px;color:var(--mut)}
 .libsearch input{border:0;outline:0;flex:1;font-size:16px;background:none;color:var(--ink)}
 .shelf{margin-bottom:22px}
-.shh{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px}.shh b{font-size:1.08rem}.shh span{color:var(--mut);font-size:.85rem;flex:1}.shh a{color:var(--th);font-size:.85rem;font-weight:600}
+.shh{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin:0 2px 8px}.shh b{font-size:1.08rem;line-height:1.35;min-width:0;overflow-wrap:anywhere}.shh span,.shh a{white-space:nowrap}.shh span{color:var(--mut);font-size:.85rem;flex:1 0 auto}.shh a{color:var(--th);font-size:.85rem;font-weight:600}
 .shrow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 14px;border-bottom:10px solid #d9cfbf;border-radius:0 0 4px 4px;box-shadow:0 8px 10px -8px rgba(90,60,30,.35)}
 .book{scroll-snap-align:start;flex:none;width:136px;height:188px;border-radius:4px 10px 10px 4px;color:#fff!important;padding:14px 12px 12px 20px;position:relative;display:flex;flex-direction:column;box-shadow:2px 3px 8px rgba(0,0,0,.18);transition:transform .15s;text-decoration:none}
 .book:hover{transform:translateY(-4px)}
 .book::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.35)}
-.book b{font-size:.95rem;line-height:1.25;flex:1;word-break:break-word}
+.book b{font-size:.95rem;line-height:1.25;flex:1;overflow-wrap:anywhere}
 .book small{font-size:.75rem;opacity:.92;display:flex;align-items:center;gap:4px}.book small .ico{width:14px;height:14px}
-.book .bnew{position:absolute;top:10px;right:-4px;background:#fff;color:#1f2430;font-size:.7rem;font-weight:700;padding:1px 8px;border-radius:6px 0 0 6px}
+.book .bnew{margin-left:auto;background:#fff;color:#1f2430;font-size:.7rem;font-weight:700;line-height:1.5;padding:1px 7px;border-radius:6px;white-space:nowrap}
 .livecard{display:flex;align-items:center;gap:12px;color:#fff!important;border-radius:16px;padding:14px 16px;margin-bottom:16px;position:relative;overflow:hidden;text-decoration:none;
   background:linear-gradient(110deg,#1f2430 0%,#2b3350 40%,#1f2430 80%);background-size:250% 100%;animation:lpop .5s cubic-bezier(.2,1.4,.4,1) both,lsweep 4s linear infinite,lglow 2s ease-in-out infinite}
 .livecard::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%);transform:translateX(-100%);animation:lshine 2.8s ease-in-out infinite}

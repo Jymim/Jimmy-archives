@@ -58,6 +58,13 @@ function AdminHome() {
 const SPINES = ['#2f6f5e', '#a3412f', '#4b4f9c', '#a07a1f', '#7a3e6e', '#2d6a8f', '#5f6b2e', '#8c4a2f']
 const SIT = [['orange', 158], ['grey', 142], ['calico', 166]] // the cat on each shelf
 const NEW_DAYS = 14
+// Long English words stay whole on the book cover: smaller letters, and very long ones
+// (Pancreaticoduodenectomy) may break once, with a hyphen, after the "o" nearest the middle.
+const coverName = name => name.replace(/[A-Za-z]{18,}/g, w => {
+  const at = [...w.matchAll(/o/g)].map(m => m.index + 1).filter(k => k > 5 && k < w.length - 4).sort((a, b) => Math.abs(a - w.length / 2) - Math.abs(b - w.length / 2))[0]
+  return at ? w.slice(0, at) + '\u00ad' + w.slice(at) : w
+})
+const coverSize = name => { const n = Math.max(0, ...(name.match(/[A-Za-z]+/g) || []).map(w => w.length)); return n > 11 ? { fontSize: `min(.95rem, ${Math.max(10, 167 / n).toFixed(1)}px)` } : undefined }
 
 // Visitors: a library. One shelf per group, each public lecture is a book cover.
 function VisitorHome() {
@@ -80,11 +87,10 @@ function VisitorHome() {
       : !shelves.length ? <div className="card empty">{f ? t('No lecture matches', 'ไม่พบ lecture ที่ค้นหา') : t('No public lectures yet', 'ยังไม่มี lecture ที่เปิดให้อ่าน')}</div>
       : shelves.map(({ g, all, ls, c }, i) => (
         <div className="shelf sit" key={g.id}>
-          <div className="shh"><b>{g.name}</b><span>{all.length} lecture</span><Link href={`/lectures?f=${g.id}`}>{t('See all', 'ดูทั้งหมด')}</Link></div>
+          <div className="shh"><b>{g.name}</b><span>{all.length} {t(all.length === 1 ? 'lecture' : 'lectures', 'lecture')}</span><Link href={`/lectures?f=${g.id}`}>{t('See all', 'ดูทั้งหมด')}</Link></div>
           <div className="shrow">{ls.map(l => { const n = o.filesOf(l.id).length; return (
             <Link className="book" key={l.id} href={`/lectures?f=${l.id}`} style={{ background: c }}>
-              {fresh(l) && <span className="bnew">{t('New', 'ใหม่')}</span>}
-              <b>{l.name}</b><small><Icon name="file" />{n} {t('files', 'ไฟล์')}</small></Link>) })}</div>
+              <b style={coverSize(coverName(l.name))}>{coverName(l.name)}</b><small><Icon name="file" />{n} {t(n === 1 ? 'file' : 'files', 'ไฟล์')}{fresh(l) && <span className="bnew">{t('New', 'ใหม่')}</span>}</small></Link>) })}</div>
           <Cat n={SIT[i % 3][0]} w={SIT[i % 3][1]} />
         </div>))}
     <div className="hint" style={{ textAlign: 'center', marginTop: 6 }}>{t('Tap a book to read and download its files', 'แตะที่ปกเล่มเพื่อเปิดอ่านและดาวน์โหลดไฟล์')}</div>
