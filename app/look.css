@@ -60,3 +60,13 @@ html[data-look] body{--th:color-mix(in srgb,var(--tb) 68%,#000);font-family:"Not
 :where(html[data-look]) .wait h3{justify-content:center}
 :where(html[data-look]) .cols>div:last-child>.sec{display:block}:where(html[data-look]) .cols>div:last-child>.sec b{display:block}
 @media(max-width:760px){:where(html[data-look]) .phead:has(.icb) .cat{max-width:24vw}:where(html[data-look]) .phead:has(.icb) h1{font-size:1.25rem}}
+/* Browsers without color-mix() (Safari before 16.2, Chrome before 111): plain colours, so buttons and headers never turn invisible. */
+@supports not (color:color-mix(in srgb,red 50%,blue)){
+ :root{--bg:#f2ebdf;--soft:#f6ecd9;--shadow:0 6px 14px rgba(120,80,40,.1)}
+ html[data-look]{--bg:#f8f1e7;--soft:#f6ecd9;--shadow:0 2px 5px rgba(120,80,40,.07)}
+ html[data-look] body{--th:#7a5416}
+ .hero,.hostc,.proj{background:#7a5416}
+ html[data-look] .hostc{background:var(--card)}html[data-look] .proj{background:var(--bg)}
+ .vth{background:var(--soft)}.prog,.bar,.badge.mut,.stag.mut,.iopt,.mutbox,.tr:hover{background:#ede5da}.tg.locked{background:#d3c8b9}
+ .tr.on{background:var(--soft)}.iopt.ok{background:var(--oksoft)}.err,.ierr{background:#fbe4e1}
+}

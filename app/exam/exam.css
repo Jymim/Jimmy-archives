@@ -179,3 +179,5 @@ main.exam.send{min-height:100dvh;padding-top:calc(26px + env(safe-area-inset-top
 .exam .parade .cat{max-width:none;animation:trot .7s ease-in-out infinite alternate}.exam .parade .flip{scale:-1 1;animation-delay:-.25s}.exam .parade .cat:last-child{animation-duration:1s}
 @keyframes parade{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}@keyframes trot{from{transform:translateY(0)}to{transform:translateY(-5px)}}
 @media(prefers-reduced-motion:reduce){.exam .parade>div{left:50%;transform:translateX(-50%);gap:4px}.exam .parade .cat{width:30vw;max-width:120px}}
+/* Same fallback as the end of look.css: the send button was white on nothing in older Safari. */
+@supports not (color:color-mix(in srgb,red 50%,blue)){.exam{--thd:#7a5416;--soft:#f6ecd9}}
