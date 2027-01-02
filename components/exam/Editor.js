@@ -7,7 +7,7 @@ import { toast } from '@/lib/toast'
 import { LET } from '@/lib/exam/spec'
 import { patchQ, patchMany, addQ, smallImage, MAX_IMGS } from '@/lib/exam/db'
 
-export default function Editor({ q, round, qs, off, onClose }) {
+export default function Editor({ q, round, qs, off, rest, onClose }) {
   const [d, setD] = useState({ topic: q.topic, cell: q.cell, stem: q.stem, opts: q.opts, ans: q.ans, imgs: q.imgs || [], caseStem: q.caseStem || '' })
   const up = p => setD(x => ({ ...x, ...p })), topic = round.topics.find(t => t.id === d.topic)
   const drop = i => up({ opts: d.opts.filter((_, j) => j !== i), ans: d.ans === i ? null : d.ans > i ? d.ans - 1 : d.ans })
@@ -19,12 +19,13 @@ export default function Editor({ q, round, qs, off, onClose }) {
     if (!q.id) { await addQ({ round: round.id, ...x }); return onClose() }
     if (q.pool || q.from) x.topic = q.topic
     let back = false
-    if (q.use && (x.ans == null || !x.cell || !x.topic || x.cell !== q.cell || x.topic !== q.topic)) { x.use = false; back = !!q.from; toast('บันทึกแล้ว ข้อนี้ถูกเอาออกจากข้อที่ใช้สอบ กดใช้สอบอีกครั้งถ้าต้องการ', 4500) }
+    if (q.use && (x.ans == null || !x.cell || !x.topic || x.cell !== q.cell || x.topic !== q.topic)) { x.use = false; back = !!q.from; toast(q.caseId ? 'บันทึกแล้ว กลุ่มนี้ถูกเอาออกจากข้อที่ใช้สอบ กดใช้สอบทั้งกลุ่มอีกครั้งถ้าต้องการ' : 'บันทึกแล้ว ข้อนี้ถูกเอาออกจากข้อที่ใช้สอบ กดใช้สอบอีกครั้งถ้าต้องการ', 4500) }
     if (back) delete x.use // given back below, once the text is saved
     if (q.pool || q.from) delete x.topic
     if (q.caseId && caseStem !== q.caseStem) await patchMany(Object.fromEntries(qs.filter(y => y.caseId === q.caseId).map(y => [y.id, y.id === q.id ? { ...x, caseStem } : { caseStem }])))
     else await patchQ(q.id, x)
     if (back) await off(q)
+    if (q.use && x.use === false) await rest(q) // a group is used whole or not at all
     onClose()
   }
   return <Box title={q.id ? 'แก้ไขข้อสอบ' : 'เพิ่มข้อสอบ'} onClose={onClose}>
