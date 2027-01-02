@@ -13,6 +13,7 @@ import Spec from './Spec'
 import Tools from './Tools'
 import Rounds from './Rounds'
 import Items, { Kinds } from './Items'
+import Tree from './Tree'
 import * as M from '@/lib/exam/items'
 
 const TABS = [['bank', 'คลังข้อสอบ', 'quiz'], ['spec', 'Table of spec', 'grid'], ['rounds', 'รอบสอบ', 'book']]
@@ -116,7 +117,7 @@ export default function Manage({ me }) {
         <button className="btn" aria-label="ออกจากระบบ" onClick={() => setSheet({ k: 'out' })}><Icon name="signout" /><span>ออกจากระบบ</span></button></nav></header>
     {!round ? <div className="card done narrow"><Cat n="calico" className="c-in" w={170} /><h1>สร้างรอบสอบแรก</h1><p>แต่ละรอบมี table of spec ลิงก์ส่งข้อสอบ และชุดข้อสอบของตัวเอง</p><NewRound rounds={rounds} onDone={pick} /></div> : <>
       <div className="etabs">{TABS.map(([k, l, i]) => <button key={k} className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => go(k)}><Icon name={i} />{l}</button>)}</div>
-      {tab === 'bank' && <Kinds kind={kind} counts={counts} go={go} />}
+      {tab === 'bank' && <Kinds kind={kind} counts={counts} go={go} />}<div className={'trunk' + (tid || iid ? ' near' : '')} /><Tree tab={tab} kind={tab === 'bank' ? kind : ''} />
       {!ready ? <Load /> : tab === 'spec' ? <Spec counts={counts} {...ctx} /> : tab === 'rounds' ? <Rounds files={files} pick={pick} counts={counts} {...ctx} />
         : kind !== 'mcq' ? more.rid !== id ? <Load /> : more.bad ? <div className="err">เปิดส่วน MEQ และ OSCE ไม่ได้ ให้เจ้าของแอป Publish ไฟล์ firestore.rules ใหม่ใน Firebase</div> : <Items {...ctx} kind={kind} iid={iid} items={items} rep={irep} LinkCard={<LinkCard files={files} {...ctx} />} />
         : <div className="cols"><div>{tid ? <Topic key={tid} tid={tid} {...ctx} /> : <Bank files={files} {...ctx} />}</div><Tools key={id} {...ctx} /></div>}

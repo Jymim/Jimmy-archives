@@ -13,7 +13,7 @@ const Warn = ({ children }) => <div className="wrn"><Icon name="warn" /><span>{c
 
 // MCQ | MEQ | OSCE above the bank, each with how many are chosen
 export function Kinds({ kind, counts, go }) {
-  return <div className="kinds" role="group" aria-label="ประเภทข้อสอบ">{Object.entries(M.KINDS).map(([k, l]) => { const [a, b] = counts[k] || [0, 0]; return <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => go(k === 'mcq' ? 'bank' : k)}><b>{l}</b><small className={b > 0 && a >= b ? 'y' : ''}>{counts[k] ? b ? `${a}/${b} ${M.UNIT[k]}` : `เลือก ${a} ${M.UNIT[k]}` : '-'}</small></button> })}</div>
+  return <div className="kinds trunked" role="group" aria-label="ประเภทข้อสอบ">{Object.entries(M.KINDS).map(([k, l]) => { const [a, b] = counts[k] || [0, 0]; return <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => go(k === 'mcq' ? 'bank' : k)}><b>{l}</b><small className={b > 0 && a >= b ? 'y' : ''}>{counts[k] ? b ? `${a}/${b} ${M.UNIT[k]}` : `เลือก ${a} ${M.UNIT[k]}` : '-'}</small></button> })}</div>
 }
 
 // The MEQ or OSCE page of a round: the list, one case opened for reading and editing, and the settings beside it
