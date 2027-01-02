@@ -12,6 +12,8 @@ import Editor from './Editor'
 import Spec from './Spec'
 import Tools from './Tools'
 import Rounds from './Rounds'
+import Items, { Kinds } from './Items'
+import * as M from '@/lib/exam/items'
 
 const TABS = [['bank', 'คลังข้อสอบ', 'quiz'], ['spec', 'Table of spec', 'grid'], ['rounds', 'รอบสอบ', 'book']]
 // the open tab / topic lives in the address (#spec, #t-ID) so the phone's back button works
@@ -31,9 +33,13 @@ export default function Manage({ me }) {
   useEffect(() => { try { setRid(localStorage.getItem('ja_exam_round')) } catch {} }, [])
   const round = rounds?.find(r => r.id === rid) || rounds?.[0], id = round?.id
   useEffect(() => { if (!id) return; const a = D.watchQs(id, qs => setData({ rid: id, qs }), bad), b = D.watchFiles(id, setFiles, bad); return () => { a(); b() } }, [id])
+  // MEQ cases and OSCE stations of this round; MCQ goes on working when they cannot be read (rules not published yet)
+  const [more, setMore] = useState({ rid: null, l: [], bad: false })
+  useEffect(() => { if (!id) return; return M.watchItems(id, l => setMore({ rid: id, l, bad: false }), e => { console.warn(e); setMore({ rid: id, l: [], bad: true }) }) }, [id])
+  const moreOk = more.rid === id && !more.bad, items = more.rid === id ? more.l : []
   const ready = data.rid === id, qs = ready ? data.qs : []
   const T = useMemo(() => tally(qs), [qs])
-  const older = useMemo(() => (past || []).filter(p => p.id !== id).map(p => ({ name: rounds?.find(r => r.id === p.id)?.name || p.name, items: p.items })), [past, id, rounds])
+  const older = useMemo(() => (past || []).filter(p => p.id !== id && !p.kind).map(p => ({ name: rounds?.find(r => r.id === p.id)?.name || p.name, items: p.items })), [past, id, rounds])
   // old questions of the open topic, read only after the button at the bottom is pressed
   const tid = hash.startsWith('t-') ? hash.slice(2) : null, [pulled, setPulled] = useState({}), [old, setOld] = useState({ key: null, qs: [] })
   const okey = tid && id && !round.ended && pulled[id + tid] ? id + tid : null
@@ -61,8 +67,16 @@ export default function Manage({ me }) {
     if (old ? same(old.items, items) : !items.length) return
     const t = setTimeout(() => D.saveUsed(round, items).catch(console.warn), 1500); return () => clearTimeout(t)
   }, [qs, past, id, ready]) // eslint-disable-line
+  const irep = useMemo(() => Object.assign({}, ...['meq', 'osce'].map(k => findRepeats(items.filter(x => x.kind === k).map(M.wording), (past || []).filter(p => p.kind === k && p.round !== id).map(p => ({ name: rounds?.find(r => r.id === p.round)?.name || p.name, items: p.items }))))), [items, past, id, rounds])
+  useEffect(() => {
+    if (!round || !moreOk || !past) return
+    const todo = ['meq', 'osce'].map(k => [k, D.usedItems(items.filter(x => x.kind === k).map(x => ({ ...M.wording(x), use: x.use })))]).filter(([k, l]) => { const o = past.find(p => p.id === `${id}-${k}`); return o ? !same(o.items, l) : l.length })
+    if (!todo.length) return
+    const t = setTimeout(() => todo.forEach(([k, l]) => M.saveUsedItems(round, k, l).catch(console.warn)), 1500); return () => clearTimeout(t)
+  }, [items, past, id, moreOk]) // eslint-disable-line
   const [filter, setFilter] = useState({}) // the chosen filter stays while going in and out of topics of the same round
   const pick = v => { setFilter({}); setRid(v); try { localStorage.setItem('ja_exam_round', v) } catch {}; setSheet(null); go('bank') }
+  const last = useRef('meq') // which of MEQ and OSCE was open, for the moment an item is not loaded yet
   const close = useCallback(() => setSheet(null), [])
   const run = p => Promise.resolve(p).catch(e => { console.warn(e); toast(e.shown ? e.message : 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 4000) })
 
@@ -92,7 +106,9 @@ export default function Manage({ me }) {
   if (err) return <main className="exam wrap"><Brand /><div className="err">{err}</div></main>
   if (!rounds) return <Load />
   const ctx = { filter, setFilter, pool, oldN, pull, pulled: !!okey, pulling: !!okey && old.key !== okey, round, rounds, qs, T, rep, hit, toggle, place, setSheet, go, run }
-  const tab = ['spec', 'rounds'].includes(hash) ? hash : 'bank'
+  const tab = ['spec', 'rounds'].includes(hash) ? hash : 'bank', iid = hash.startsWith('i-') ? hash.slice(2) : null
+  const kind = hash === 'meq' || hash === 'osce' ? hash : iid ? items.find(x => x.id === iid)?.kind || last.current : 'mcq'; last.current = kind === 'mcq' ? 'meq' : kind
+  const counts = round ? { mcq: [round.topics.reduce((a, t) => a + T.filled(t), 0), round.topics.reduce((a, t) => a + need(t), 0)], ...(moreOk ? { meq: [M.inUse(items, 'meq').length, M.setOf(round, 'meq').n], osce: [M.inUse(items, 'osce').length, M.setOf(round, 'osce').n] } : {}) } : {}
   return <main className="exam wrap">
     <header className="ebar"><Brand />{round && <button className="rsel" onClick={() => go('rounds')}><span>รอบสอบ: {round.name}{round.ended && ' (จบแล้ว)'}</span><Icon name="chevron" /></button>}
       <nav className="enav">{me.admin && <a className="btn" href="/" aria-label="หน้าแรก"><Icon name="home" /><span>หน้าแรก</span></a>}
@@ -100,7 +116,9 @@ export default function Manage({ me }) {
         <button className="btn" aria-label="ออกจากระบบ" onClick={() => setSheet({ k: 'out' })}><Icon name="signout" /><span>ออกจากระบบ</span></button></nav></header>
     {!round ? <div className="card done narrow"><Cat n="calico" className="c-in" w={170} /><h1>สร้างรอบสอบแรก</h1><p>แต่ละรอบมี table of spec ลิงก์ส่งข้อสอบ และชุดข้อสอบของตัวเอง</p><NewRound rounds={rounds} onDone={pick} /></div> : <>
       <div className="etabs">{TABS.map(([k, l, i]) => <button key={k} className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => go(k)}><Icon name={i} />{l}</button>)}</div>
-      {!ready ? <Load /> : tab === 'spec' ? <Spec {...ctx} /> : tab === 'rounds' ? <Rounds files={files} pick={pick} {...ctx} />
+      {tab === 'bank' && <Kinds kind={kind} counts={counts} go={go} />}
+      {!ready ? <Load /> : tab === 'spec' ? <Spec counts={counts} {...ctx} /> : tab === 'rounds' ? <Rounds files={files} pick={pick} counts={counts} {...ctx} />
+        : kind !== 'mcq' ? more.rid !== id ? <Load /> : more.bad ? <div className="err">เปิดส่วน MEQ และ OSCE ไม่ได้ ให้เจ้าของแอป Publish ไฟล์ firestore.rules ใหม่ใน Firebase</div> : <Items {...ctx} kind={kind} iid={iid} items={items} rep={irep} LinkCard={<LinkCard files={files} {...ctx} />} />
         : <div className="cols"><div>{tid ? <Topic key={tid} tid={tid} {...ctx} /> : <Bank files={files} {...ctx} />}</div><Tools key={id} {...ctx} /></div>}
     </>}
     {sheet?.k === 'edit' && <Editor key={sheet.q.id || 'new'} q={sheet.q} round={round} qs={[...qs, ...pool]} off={off} onClose={close} />}
@@ -115,7 +133,7 @@ export default function Manage({ me }) {
     {sheet?.k === 'new' && <Box title="สร้างรอบใหม่" onClose={close}><NewRound rounds={rounds} cur={round} onDone={pick} /></Box>}
     {sheet?.k === 'link' && <LinkBox round={round} onClose={close} />}
     {sheet?.k === 'files' && <Files files={files} onClose={close} setSheet={setSheet} />}
-    {sheet?.k === 'end' && <EndBox {...ctx} onClose={close} />}
+    {sheet?.k === 'end' && <EndBox counts={counts} {...ctx} onClose={close} />}
     {sheet?.k === 'people' && <People me={me} onClose={close} />}
   </main>
 }
@@ -134,14 +152,15 @@ function LinkBox({ round, onClose }) {
     {ask && <div className="warn mt12">ลิงก์และ QR เดิมจะใช้ไม่ได้ทันที<Act className="btn block mt12" onClick={async () => { await D.newKey(round.id); setAsk(false); toast('สร้างลิงก์ใหม่แล้ว') }}>ยืนยันสร้างลิงก์ใหม่</Act></div>}</Box>
 }
 function Files({ files, onClose, setSheet }) {
-  return <Box title="ไฟล์ที่ส่งมา" onClose={onClose}>{files.map(f => <div className="fr" key={f.id}><span className="fi doc"><Icon name="file" /></span><span className="fn"><b>{f.name}</b><small>{f.topicRaw} · {f.n ? `อ่านได้ ${f.n} ข้อ` : <em className="red">อ่านข้อสอบไม่ได้ เปิดไฟล์แล้วเพิ่มเอง</em>} · {new Date(f.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</small></span>
+  return <Box title="ไฟล์ที่ส่งมา" onClose={onClose}>{files.map(f => <div className="fr" key={f.id}><span className="fi doc"><Icon name="file" /></span><span className="fn"><b>{f.name}</b><small>{f.topicRaw} · {f.n ? `อ่านได้ ${f.n} ${f.topicRaw === 'OSCE' ? 'สถานี' : 'ข้อ'}` : <em className="red">อ่านข้อสอบไม่ได้ เปิดไฟล์แล้วเพิ่มเอง</em>} · {new Date(f.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</small></span>
     <Act className="icb" icon="download" aria-label="ดาวน์โหลดไฟล์เดิม" onClick={async () => saveBlob(await D.getFile(f), f.name)} />
     <button className="icb" aria-label="ลบไฟล์" onClick={() => setSheet({ k: 'del', title: 'ลบไฟล์นี้?', text: `${f.name} ข้อสอบที่อ่านจากไฟล์นี้แล้วยังอยู่`, go: () => D.deleteFile(f) })}><Icon name="trash" /></button></div>)}{!files.length && <div className="empty">ยังไม่มีไฟล์</div>}</Box>
 }
-function EndBox({ round, qs, T, onClose }) {
+function EndBox({ round, qs, T, counts, onClose }) {
   const lack = round.topics.reduce((a, t) => a + need(t) - T.filled(t), 0), left = qs.filter(q => !q.use && q.topic).length, un = qs.filter(q => !q.topic).length
   return <Box title="จบรอบนี้?" onClose={onClose}>{lack > 0 && <div className="wrn"><Icon name="warn" /><span>ยังเลือกไม่ครบ spec ขาดอีก {lack} ข้อ</span></div>}{un > 0 && <div className="wrn"><Icon name="warn" /><span>มี {un} ข้อที่ยังไม่จับคู่หัวข้อ รอบอื่นจะดึงข้อเหล่านี้ไม่ได้</span></div>}
-    <p>ข้อที่ไม่ถูกเลือก {left} ข้อจะเข้าคลังข้อเก่าให้รอบอื่นดึงไปดูได้ และลิงก์ส่งข้อสอบของรอบนี้จะปิดรับ</p>
+    {['meq', 'osce'].map(k => counts[k]?.[1] > counts[k]?.[0] && <div className="wrn" key={k}><Icon name="warn" /><span>{M.KINDS[k]} ขาดอีก {counts[k][1] - counts[k][0]} {M.UNIT[k]}</span></div>)}
+    <p>MCQ ที่ไม่ถูกเลือก {left} ข้อ รวมทั้ง MEQ และ OSCE ที่ไม่ถูกเลือก จะเข้าคลังข้อเก่าให้รอบอื่นดึงไปดูได้ และลิงก์ส่งข้อสอบของรอบนี้จะปิดรับ</p>
     <div className="row2"><button className="btn" onClick={onClose}>ยกเลิก</button><Act className="btn primary" onClick={async () => { await D.endRound(round.id, qs); toast('จบรอบแล้ว'); onClose() }}>จบรอบ</Act></div></Box>
 }
 function People({ me, onClose }) {
@@ -153,6 +172,13 @@ function People({ me, onClose }) {
     {me.admin ? <><div className="field mt12"><label htmlFor="pe">อีเมล Google ของผู้ดูแล</label><input id="pe" type="email" autoCapitalize="none" placeholder="name@gmail.com" value={e} onChange={x => setE(x.target.value)} /></div><Act className="btn primary block" disabled={!ok} onClick={async () => { await D.addPerson(e.trim().toLowerCase()); setE('') }}>เพิ่มผู้ดูแล</Act></> : <p className="hint mt12">เจ้าของแอปเท่านั้นที่เพิ่มหรือลบผู้ดูแลได้</p>}</Box>
 }
 
+// one link for every kind of exam
+function LinkCard({ round, files, setSheet, run }) {
+  const url = `${location.origin}/exam/${round.key}`, broken = files.filter(f => !f.n).length
+  return <section className="card linkc"><div className="lrow"><h2 className="ch grow">ลิงก์ส่งข้อสอบ</h2><small className="mute">{round.ended ? 'จบรอบแล้ว' : round.open ? 'เปิดรับอยู่' : 'ปิดรับแล้ว'}</small>{!round.ended && <Tg wait on={round.open} label="เปิดรับข้อสอบ" onClick={() => run(D.editRound(round.id, r => ({ open: !r.open && !r.ended })))} />}</div>
+      <div className="lurl"><span>{url.replace(/^https?:\/\//, '')}</span><Act className="lb" icon="copy" aria-label="คัดลอกลิงก์" onClick={async () => { await navigator.clipboard.writeText(url); toast('คัดลอกแล้ว') }} /><button className="lb" aria-label="แสดง QR" onClick={() => setSheet({ k: 'link' })}><Icon name="qr" /></button></div>
+      <button className="btn block" onClick={() => setSheet({ k: 'files' })}><Icon name="file" />ไฟล์ที่ส่งมา {files.length} ไฟล์{broken > 0 && <em className="red">อ่านไม่ได้ {broken}</em>}</button></section>
+}
 // ---------- question bank ----------
 function Bank({ filter, setFilter, round, qs, oldN, T, rep, files, setSheet, go, run, ...rest }) {
   const [find, setFind] = useState(''), [max, setMax] = useState(40)
@@ -160,17 +186,14 @@ function Bank({ filter, setFilter, round, qs, oldN, T, rep, files, setSheet, go,
   // opens on the topics nobody has sent questions for; on all topics once there are none left
   const sent = t => qs.filter(q => q.topic === t.id && !q.from).length, wait = ts.filter(t => !sent(t)).length
   const st = filter.rid === round.id ? filter.v : wait && !round.ended ? 'wait' : 'all', setSt = v => setFilter({ rid: round.id, v })
-  const chk = qs.filter(unread).length, dup = qs.filter(q => rep[q.id]).length, broken = files.filter(f => !f.n).length
+  const chk = qs.filter(unread).length, dup = qs.filter(q => rep[q.id]).length
   const flat = v || st === 'chk' || st === 'dup'
   const hits = flat ? qs.filter(q => (st !== 'chk' || unread(q)) && (st !== 'dup' || rep[q.id]) && (!v || [q.caseStem, q.stem, ...q.opts].join(' ').toLowerCase().includes(v))) : []
   const named = v && st !== 'chk' && st !== 'dup' ? ts.filter(t => t.name.toLowerCase().includes(v)) : []
   const row = t => { const g = T.full(t), n = need(t), o = round.ended ? 0 : oldN(t.id); return <button key={t.id} className={'tcard' + (g ? ' g' : '')} onClick={() => go('t-' + t.id)}><span className="tl1"><b>{t.name}</b><span className={'pill ' + (g ? 'g' : 'r')}>{T.filled(t)}/{n} ข้อ</span></span><small>{sent(t) ? `ส่งมา ${sent(t)} ข้อ` : 'ยังไม่มีข้อสอบส่งมา'}{o > 0 && <span className="ot"> · ข้อเก่า {o} ข้อ</span>}{T.over(t) && <em className="amb"> · มีข้อเกิน spec</em>}</small><span className="tbar"><i style={{ width: `${n ? T.filled(t) / n * 100 : 0}%` }} /></span></button> }
-  const url = `${location.origin}/exam/${round.key}`
   return <><div className="duo">
     <section className="card"><Cat n="grey" className="c-top" w={112} /><h2 className="ch">ความคืบหน้า</h2><div className="eprog"><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="36" />{got > 0 && <circle className="on" cx="42" cy="42" r="36" pathLength="100" strokeDasharray={`${sum ? got / sum * 100 : 0} 100`} />}</svg><div><b className="num">{got} / {sum}</b><small className="mute">ครบแล้ว {ts.filter(T.full).length} จาก {ts.length} หัวข้อ<br />{sum && got === sum ? 'ครบตาม spec' : `ขาดอีก ${sum - got} ข้อ`}</small></div></div></section>
-    <section className="card linkc"><div className="lrow"><h2 className="ch grow">ลิงก์ส่งข้อสอบ</h2><small className="mute">{round.ended ? 'จบรอบแล้ว' : round.open ? 'เปิดรับอยู่' : 'ปิดรับแล้ว'}</small>{!round.ended && <Tg wait on={round.open} label="เปิดรับข้อสอบ" onClick={() => run(D.editRound(round.id, r => ({ open: !r.open && !r.ended })))} />}</div>
-      <div className="lurl"><span>{url.replace(/^https?:\/\//, '')}</span><Act className="lb" icon="copy" aria-label="คัดลอกลิงก์" onClick={async () => { await navigator.clipboard.writeText(url); toast('คัดลอกแล้ว') }} /><button className="lb" aria-label="แสดง QR" onClick={() => setSheet({ k: 'link' })}><Icon name="qr" /></button></div>
-      <button className="btn block" onClick={() => setSheet({ k: 'files' })}><Icon name="file" />ไฟล์ที่ส่งมา {files.length} ไฟล์{broken > 0 && <em className="red">อ่านไม่ได้ {broken}</em>}</button></section></div>
+    <LinkCard {...{ round, files, setSheet, run }} /></div>
     <section className="card bankc"><h2 className="ch">คลังข้อสอบตามหัวข้อ</h2>
     {!ts.length && <div className="warn">ยังไม่มี table of spec <button className="lnk" onClick={() => go('spec')}>ไปตั้งค่า</button></div>}
     <div className="srch"><label className="tsearch"><Icon name="search" /><input placeholder="ค้นหาหัวข้อ โจทย์ หรือตัวเลือก" aria-label="ค้นหา" value={find} onChange={e => setFind(e.target.value)} /></label><Cat n="folder" className="c-srch" w={104} /></div>

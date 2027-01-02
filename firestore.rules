@@ -48,6 +48,17 @@ service cloud.firestore {
         && request.resource.data.warn is list && request.resource.data.warn.size() <= 10
         && (request.resource.data.ans == null || (request.resource.data.ans is int && request.resource.data.ans >= 0 && request.resource.data.ans < 8)));
     }
+    // MEQ cases and OSCE stations
+    match /examitems/{id} {
+      allow read, update, delete: if isExam();
+      allow create: if isExam() || (mayAdd(request.resource.data) && request.resource.data.round == link(request.resource.data.key).round
+        && request.resource.data.use == false
+        && request.resource.data.keys().hasOnly(['round', 'key', 'kind', 'name', 'd', 'warn', 'use', 'file', 'fileId', 'at', 'n'])
+        && request.resource.data.kind in ['meq', 'osce']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.d is map
+        && request.resource.data.warn is list && request.resource.data.warn.size() <= 20);
+    }
     match /examfiles/{id} {
       allow read, update, delete: if isExam();
       allow create: if mayAdd(request.resource.data) && request.resource.data.round == link(request.resource.data.key).round
